@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
@@ -41,6 +42,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -69,6 +74,7 @@ fun HelplineDetailSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val style = serviceVisualStyle(helpline.type)
+    var showQrDialog by remember(helpline.id) { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -354,6 +360,29 @@ fun HelplineDetailSheet(
                     }
                 }
 
+                OutlinedButton(
+                    onClick = { showQrDialog = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("detail_qr_button"),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.QrCode2,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (!helpline.websiteUrl.isNullOrBlank()) {
+                            "QR Code • Website & Contact"
+                        } else {
+                            "QR Code • Contact Details"
+                        }
+                    )
+                }
+
                 if (helpline.isUserCreated && onEditPersonal != null && onDeletePersonal != null) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -397,6 +426,13 @@ fun HelplineDetailSheet(
                 }
             }
         }
+    }
+
+    if (showQrDialog) {
+        QrCodeDialog(
+            helpline = helpline,
+            onDismiss = { showQrDialog = false }
+        )
     }
 }
 

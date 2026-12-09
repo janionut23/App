@@ -12,7 +12,6 @@ import androidx.compose.material.icons.rounded.ChildCare
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.HomeWork
 import androidx.compose.material.icons.rounded.LocalHospital
-import androidx.compose.material.icons.rounded.LocalPolice
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VolunteerActivism
@@ -32,10 +31,6 @@ import com.example.ui.theme.RoadsideSlate
 import com.example.ui.theme.RoadsideSlateDark
 import com.example.ui.theme.SafetyIndigo
 import com.example.ui.theme.SafetyIndigoDark
-import com.example.ui.theme.SignalCrimson
-import com.example.ui.theme.SignalCrimsonContainer
-import com.example.ui.theme.SignalCrimsonDark
-import com.example.ui.theme.SignalCrimsonDarkContainer
 import com.example.ui.theme.SupportTeal
 import com.example.ui.theme.SupportTealContainer
 import com.example.ui.theme.SupportTealDark
@@ -52,12 +47,6 @@ data class ServiceVisualStyle(
 fun serviceVisualStyle(serviceType: ServiceType): ServiceVisualStyle {
     val dark = isSystemInDarkTheme()
     return when (serviceType) {
-        ServiceType.EMERGENCY -> ServiceVisualStyle(
-            icon = Icons.Rounded.LocalPolice,
-            accentColor = if (dark) SignalCrimsonDark else SignalCrimson,
-            containerColor = if (dark) SignalCrimsonDarkContainer else SignalCrimsonContainer,
-            onContainerColor = if (dark) Color(0xFFFFDAD6) else Color(0xFF7F1D1D)
-        )
         ServiceType.SUICIDE_MENTAL -> ServiceVisualStyle(
             icon = Icons.Rounded.Favorite,
             accentColor = if (dark) SupportTealDark else SupportTeal,

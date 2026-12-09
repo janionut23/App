@@ -1,6 +1,6 @@
 {
-  "name": "BeaconLine",
-  "description": "Offline-first UK directory of emergency numbers and non-profit support helplines from suicide prevention to domestic abuse, organized by UK nation and service type.",
+  "name": "PocketBeacon",
+  "description": "Offline-first UK helpline and charity directory created to help police officers quickly access and share verified support contacts across UK nations and counties.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

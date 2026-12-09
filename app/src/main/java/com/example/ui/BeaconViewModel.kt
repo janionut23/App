@@ -27,7 +27,6 @@ data class BeaconUiState(
     val searchQuery: String = "",
     val allHelplines: List<HelplineEntity> = emptyList(),
     val filteredHelplines: List<HelplineEntity> = emptyList(),
-    val quickSosHelplines: List<HelplineEntity> = emptyList(),
     val savedHelplines: List<HelplineEntity> = emptyList(),
     val serviceCounts: Map<ServiceType, Int> = emptyMap(),
     val regionCounts: Map<HelplineRegion, Int> = emptyMap(),
@@ -173,10 +172,6 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
                     .thenBy { it.name }
             )
 
-        val quickSos = allItems
-            .filter { it.isPrimaryEmergency }
-            .sortedBy { it.phoneNumber != "999" }
-
         val regionCounts = HelplineRegion.entries.associateWith { region ->
             allItems.count { it.regionCode == region.code && !it.isUserCreated }
         }
@@ -199,7 +194,6 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
             searchQuery = filter.searchQuery,
             allHelplines = allItems,
             filteredHelplines = filtered,
-            quickSosHelplines = quickSos,
             savedHelplines = savedItems,
             serviceCounts = serviceCounts,
             regionCounts = regionCounts,

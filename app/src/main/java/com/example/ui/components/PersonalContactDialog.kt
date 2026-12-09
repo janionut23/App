@@ -202,11 +202,11 @@ fun PersonalContactDialog(
                             ServiceType.PERSONAL,
                             ServiceType.SUICIDE_MENTAL,
                             ServiceType.DOMESTIC_ABUSE,
+                            ServiceType.CHILD_YOUTH,
                             ServiceType.MEDICAL_ADDICTION,
                             ServiceType.HOUSING_DEBT,
                             ServiceType.LEGAL_RIGHTS,
-                            ServiceType.OLDER_BEREAVEMENT,
-                            ServiceType.EMERGENCY
+                            ServiceType.OLDER_BEREAVEMENT
                         ).forEach { type ->
                             FilterChip(
                                 selected = selectedType == type,

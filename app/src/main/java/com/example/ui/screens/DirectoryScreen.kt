@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.OfflineBolt
@@ -55,7 +54,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.HelplineEntity
 import com.example.data.HelplineRegion
@@ -64,8 +62,6 @@ import com.example.data.UkCounty
 import com.example.ui.BeaconUiState
 import com.example.ui.components.HelplineCard
 import com.example.ui.components.serviceVisualStyle
-import com.example.ui.theme.NumberFontFamily
-import com.example.ui.theme.SignalCrimson
 
 @Composable
 fun DirectoryScreen(
@@ -104,14 +100,12 @@ fun DirectoryScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Hero Emergency SOS Card
+            // Hero Directory Banner
             item(key = "hero_sos_card") {
-                HeroEmergencyBanner(
+                HeroDirectoryBanner(
                     activeRegion = state.activeRegion,
                     activeCounty = state.activeCounty,
-                    showAllRegions = state.showAllRegions,
-                    quickSosHelplines = state.quickSosHelplines,
-                    onCall = onCall
+                    showAllRegions = state.showAllRegions
                 )
             }
 
@@ -368,7 +362,7 @@ fun DirectoryScreen(
                     state.activeCounty != null ->
                         "${state.activeCounty.displayName} + National UK"
                     state.showAllRegions ->
-                        "All UK Charities & Emergency"
+                        "All UK Support Charities"
                     state.activeRegion == HelplineRegion.UK_WIDE ->
                         "UK-Wide National Helplines"
                     else ->
@@ -437,12 +431,10 @@ fun DirectoryScreen(
 }
 
 @Composable
-private fun HeroEmergencyBanner(
+private fun HeroDirectoryBanner(
     activeRegion: HelplineRegion,
     activeCounty: UkCounty?,
-    showAllRegions: Boolean,
-    quickSosHelplines: List<HelplineEntity>,
-    onCall: (HelplineEntity) -> Unit
+    showAllRegions: Boolean
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -510,11 +502,11 @@ private fun HeroEmergencyBanner(
                     )
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = when {
                             activeCounty != null -> "${activeCounty.displayName} Helplines"
-                            showAllRegions -> "UK Support & Emergency Directory"
+                            showAllRegions -> "UK Support Charity Directory"
                             else -> "${activeRegion.displayName} Helplines"
                         },
                         style = MaterialTheme.typography.headlineSmall,
@@ -527,59 +519,9 @@ private fun HeroEmergencyBanner(
                         } ?: activeRegion.travelNote,
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFFDCE5F5),
-                        maxLines = 2,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis
                     )
-                }
-
-                if (quickSosHelplines.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        quickSosHelplines.take(2).forEach { sos ->
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { onCall(sos) }
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("quick_sos_${sos.phoneNumber}"),
-                                color = SignalCrimson,
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = sos.name.substringBefore(" Emergency").take(18),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = Color.White.copy(alpha = 0.9f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = sos.phoneNumber,
-                                            fontFamily = NumberFontFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 20.sp,
-                                            color = Color.White
-                                        )
-                                    }
-                                    Icon(
-                                        imageVector = Icons.Rounded.Call,
-                                        contentDescription = stringResource(R.string.action_call),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }

@@ -5,53 +5,6 @@ object HelplineSeedData {
         nationalAndNationWideHelplines() + UkCountySeedData.getCountySpecificHelplines()
 
     private fun nationalAndNationWideHelplines(): List<HelplineEntity> = listOf(
-        // ==================== EMERGENCY 999 & RESCUE ====================
-        HelplineEntity(
-            seedKey = "uk_999",
-            name = "999 Emergency Services",
-            organization = "UK Emergency Dispatch",
-            phoneNumber = "999",
-            smsNumber = "999",
-            regionCode = HelplineRegion.UK_WIDE.code,
-            subRegion = "All UK Counties & Nations",
-            serviceType = ServiceType.EMERGENCY.name,
-            summary = "Immediate dispatch for Police, Ambulance, Fire & Rescue, HM Coastguard, and Mountain Rescue across every UK county.",
-            whatToExpect = "State which service you need and your postcode or landmark. If unsafe to speak on mobile, call 999 and press 55 when prompted.",
-            availability = "24/7 • Free",
-            languages = "English & Language Line",
-            websiteUrl = "https://www.gov.uk",
-            isPrimaryEmergency = true
-        ),
-        HelplineEntity(
-            seedKey = "uk_112",
-            name = "112 UK & European Emergency",
-            organization = "UK Emergency Dispatch",
-            phoneNumber = "112",
-            regionCode = HelplineRegion.UK_WIDE.code,
-            subRegion = "All UK Counties & Nations",
-            serviceType = ServiceType.EMERGENCY.name,
-            summary = "Connects to the exact same 999 UK emergency control centres from any mobile or landline.",
-            whatToExpect = "Works even on locked phones or without airtime credit.",
-            availability = "24/7 • Free",
-            languages = "English & Interpreter Service",
-            websiteUrl = "https://www.gov.uk",
-            isPrimaryEmergency = true
-        ),
-        HelplineEntity(
-            seedKey = "uk_101",
-            name = "101 Police Non-Emergency",
-            organization = "UK Police Forces",
-            phoneNumber = "101",
-            regionCode = HelplineRegion.UK_WIDE.code,
-            subRegion = "All UK Counties & Nations",
-            serviceType = ServiceType.EMERGENCY.name,
-            summary = "Report non-urgent crimes, missing property, or safeguarding concerns to your county police force.",
-            whatToExpect = "Automatically connects to the police force covering your current UK county.",
-            availability = "24/7 • Free",
-            languages = "English & Translation",
-            websiteUrl = "https://www.police.uk"
-        ),
-
         // ==================== SUICIDE & MENTAL HEALTH ====================
         HelplineEntity(
             seedKey = "uk_samaritans",
@@ -503,20 +456,6 @@ object HelplineSeedData {
         ),
 
         // ==================== MEDICAL, ADDICTION & DISABILITY ====================
-        HelplineEntity(
-            seedKey = "uk_nhs_111",
-            name = "NHS 111 Urgent Medical Advice",
-            organization = "NHS England / NHS 24 / NHS Wales",
-            phoneNumber = "111",
-            regionCode = HelplineRegion.UK_WIDE.code,
-            subRegion = "England, Scotland & Wales",
-            serviceType = ServiceType.MEDICAL_ADDICTION.name,
-            summary = "24/7 urgent medical and mental health triage when you need help quickly but it is not a 999 emergency.",
-            whatToExpect = "Clinicians assess symptoms, arrange out-of-hours GP visits, or connect to NHS mental health crisis teams (Option 2).",
-            availability = "24/7 • Free",
-            languages = "English, Welsh & Interpreter",
-            websiteUrl = "https://111.nhs.uk"
-        ),
         HelplineEntity(
             seedKey = "uk_frank",
             name = "FRANK Drugs Helpline",

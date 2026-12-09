@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocalPhone
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocalPhone
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -65,6 +67,7 @@ import com.example.ui.components.dialPhoneNumber
 import com.example.ui.components.openExternalWebsite
 import com.example.ui.components.sendSmsMessage
 import com.example.ui.screens.DirectoryScreen
+import com.example.ui.screens.InfoScreen
 import com.example.ui.screens.RegionsScreen
 import com.example.ui.screens.SavedScreen
 import com.example.ui.theme.BeaconLineTheme
@@ -74,6 +77,7 @@ private object Routes {
     const val DIRECTORY = "directory"
     const val REGIONS = "regions"
     const val SAVED = "saved"
+    const val INFO = "info"
 }
 
 private data class TopDestination(
@@ -105,6 +109,13 @@ private val topDestinations = listOf(
         selectedIcon = Icons.Rounded.Bookmark,
         unselectedIcon = Icons.Outlined.BookmarkBorder,
         testTag = "nav_saved"
+    ),
+    TopDestination(
+        route = Routes.INFO,
+        labelRes = R.string.nav_info,
+        selectedIcon = Icons.Rounded.Info,
+        unselectedIcon = Icons.Outlined.Info,
+        testTag = "nav_info"
     )
 )
 
@@ -234,7 +245,8 @@ fun BeaconLineApp(
                                 label = {
                                     Text(
                                         text = stringResource(dest.labelRes),
-                                        style = MaterialTheme.typography.labelMedium
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1
                                     )
                                 }
                             )
@@ -316,9 +328,6 @@ fun BeaconLineApp(
                                 scope.launch {
                                     snackbarHostState.showSnackbar("Showing helplines for ${county.displayName}")
                                 }
-                            },
-                            onDialQuickNumber = { label, number ->
-                                triggerDial(label, number)
                             }
                         )
                     }
@@ -336,6 +345,10 @@ fun BeaconLineApp(
                             },
                             onToggleFavorite = { helpline -> viewModel.toggleFavorite(helpline) }
                         )
+                    }
+
+                    composable(Routes.INFO) {
+                        InfoScreen(state = state)
                     }
                 }
             }

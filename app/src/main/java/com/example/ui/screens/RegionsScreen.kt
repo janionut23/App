@@ -26,9 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.LocalHospital
-import androidx.compose.material.icons.rounded.LocalPolice
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
@@ -53,7 +50,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -71,7 +67,6 @@ fun RegionsScreen(
     state: BeaconUiState,
     onSetActiveRegionAndBrowse: (HelplineRegion) -> Unit,
     onSelectCountyAndBrowse: (UkCounty) -> Unit,
-    onDialQuickNumber: (String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var countyQuery by remember { mutableStateOf("") }
@@ -117,7 +112,7 @@ fun RegionsScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Explore UK emergency numbers by nation or jump directly into any county across England, Scotland, Wales, and Northern Ireland.",
+                        text = "Explore UK non-profit charities by nation or jump directly into any county across England, Scotland, Wales, and Northern Ireland.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -137,8 +132,7 @@ fun RegionsScreen(
                     region = region,
                     subtitleText = subtitleText,
                     isActive = isActive,
-                    onBrowseRegion = { onSetActiveRegionAndBrowse(region) },
-                    onDialQuickNumber = onDialQuickNumber
+                    onBrowseRegion = { onSetActiveRegionAndBrowse(region) }
                 )
             }
 
@@ -336,8 +330,7 @@ private fun RegionMatrixCard(
     region: HelplineRegion,
     subtitleText: String,
     isActive: Boolean,
-    onBrowseRegion: () -> Unit,
-    onDialQuickNumber: (String, String) -> Unit
+    onBrowseRegion: () -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -432,42 +425,6 @@ private fun RegionMatrixCard(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                QuickNumberTile(
-                    icon = Icons.Rounded.LocalPolice,
-                    label = "Police",
-                    number = region.policeNumber,
-                    onClick = {
-                        val primaryNum = region.policeNumber.substringBefore("/").trim()
-                        onDialQuickNumber("${region.displayName} Police", primaryNum)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                QuickNumberTile(
-                    icon = Icons.Rounded.LocalHospital,
-                    label = "Medical",
-                    number = region.ambulanceNumber,
-                    onClick = {
-                        val primaryNum = region.ambulanceNumber.substringBefore("/").trim()
-                        onDialQuickNumber("${region.displayName} Medical", primaryNum)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                QuickNumberTile(
-                    icon = Icons.Rounded.LocalFireDepartment,
-                    label = "Fire",
-                    number = region.fireNumber,
-                    onClick = {
-                        val primaryNum = region.fireNumber.substringBefore("/").trim()
-                        onDialQuickNumber("${region.displayName} Fire", primaryNum)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
             Text(
                 text = region.travelNote,
                 style = MaterialTheme.typography.bodySmall,
@@ -514,51 +471,6 @@ private fun RegionMatrixCard(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun QuickNumberTile(
-    icon: ImageVector,
-    label: String,
-    number: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .minimumInteractiveComponentSize(),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = number,
-                fontFamily = NumberFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }

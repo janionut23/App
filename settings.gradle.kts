@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "BeaconLine"
+rootProject.name = "PocketBeacon"
 
 include(":app")

@@ -6,7 +6,10 @@ import com.example.data.HelplineRegion
 import com.example.data.HelplineSeedData
 import com.example.data.ServiceType
 import com.example.data.UkCounty
+import com.example.ui.components.buildVCardPayload
+import com.example.ui.components.encodeQrBitMatrix
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,7 +24,7 @@ class ExampleRobolectricTest {
     fun `read app name from context`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val appName = context.getString(R.string.app_name)
-        assertEquals("BeaconLine", appName)
+        assertEquals("PocketBeacon", appName)
     }
 
     @Test
@@ -59,9 +62,38 @@ class ExampleRobolectricTest {
             )
         }
 
+        // Verify UK & European statutory emergency numbers (999, 112, 101, 111) are excluded
+        val forbiddenNumbers = setOf("999", "112", "101", "111")
+        seeded.forEach { helpline ->
+            assertTrue(
+                "Unexpected statutory emergency number ${helpline.phoneNumber} on ${helpline.name}",
+                helpline.phoneNumber.trim() !in forbiddenNumbers
+            )
+        }
+
         // Verify all countyCodes in seed data map cleanly to UkCounty enum
         seeded.mapNotNull { it.countyCode }.forEach { code ->
             assertTrue("Unknown countyCode $code", UkCounty.fromCode(code) != null)
         }
+    }
+
+    @Test
+    fun `generates valid vCard and QR matrices for website and contact details`() {
+        val helpline = HelplineSeedData.getAllSeededHelplines().first { !it.websiteUrl.isNullOrBlank() }
+
+        val vCard = buildVCardPayload(helpline)
+        assertTrue(vCard.contains("BEGIN:VCARD"))
+        assertTrue(vCard.contains("FN:${helpline.name}"))
+        assertTrue(vCard.contains("TEL;TYPE=VOICE:${helpline.phoneNumber}"))
+        assertTrue(vCard.contains("URL:${helpline.websiteUrl}"))
+        assertTrue(vCard.contains("END:VCARD"))
+
+        val contactQr = encodeQrBitMatrix(vCard)
+        assertNotNull(contactQr)
+        assertTrue((contactQr?.width ?: 0) >= 21)
+
+        val websiteQr = encodeQrBitMatrix(helpline.websiteUrl!!)
+        assertNotNull(websiteQr)
+        assertTrue((websiteQr?.width ?: 0) >= 21)
     }
 }

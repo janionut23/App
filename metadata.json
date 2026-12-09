@@ -1,0 +1,6 @@
+{
+  "name": "BeaconLine",
+  "description": "Offline-first UK directory of emergency numbers and non-profit support helplines from suicide prevention to domestic abuse, organized by UK nation and service type.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

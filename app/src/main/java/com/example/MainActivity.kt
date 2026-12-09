@@ -1,0 +1,428 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.LocalPhone
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.LocalPhone
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.ui.BeaconViewModel
+import com.example.ui.components.CountyPickerSheet
+import com.example.ui.components.HelplineDetailSheet
+import com.example.ui.components.PersonalContactDialog
+import com.example.ui.components.copyPhoneToClipboard
+import com.example.ui.components.dialPhoneNumber
+import com.example.ui.components.openExternalWebsite
+import com.example.ui.components.sendSmsMessage
+import com.example.ui.screens.DirectoryScreen
+import com.example.ui.screens.RegionsScreen
+import com.example.ui.screens.SavedScreen
+import com.example.ui.theme.BeaconLineTheme
+import kotlinx.coroutines.launch
+
+private object Routes {
+    const val DIRECTORY = "directory"
+    const val REGIONS = "regions"
+    const val SAVED = "saved"
+}
+
+private data class TopDestination(
+    val route: String,
+    val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val testTag: String
+)
+
+private val topDestinations = listOf(
+    TopDestination(
+        route = Routes.DIRECTORY,
+        labelRes = R.string.nav_directory,
+        selectedIcon = Icons.Rounded.LocalPhone,
+        unselectedIcon = Icons.Outlined.LocalPhone,
+        testTag = "nav_directory"
+    ),
+    TopDestination(
+        route = Routes.REGIONS,
+        labelRes = R.string.nav_regions,
+        selectedIcon = Icons.Rounded.Explore,
+        unselectedIcon = Icons.Outlined.Explore,
+        testTag = "nav_regions"
+    ),
+    TopDestination(
+        route = Routes.SAVED,
+        labelRes = R.string.nav_saved,
+        selectedIcon = Icons.Rounded.Bookmark,
+        unselectedIcon = Icons.Outlined.BookmarkBorder,
+        testTag = "nav_saved"
+    )
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            BeaconLineTheme {
+                BeaconLineApp()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BeaconLineApp(
+    viewModel: BeaconViewModel = viewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    fun navigateTopLevel(route: String) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    fun triggerDial(label: String, phoneNumber: String) {
+        val ok = dialPhoneNumber(context, phoneNumber)
+        if (!ok) {
+            scope.launch {
+                snackbarHostState.showSnackbar("No dialer app available for $label ($phoneNumber)")
+            }
+        }
+    }
+
+    fun triggerSms(label: String, smsNumber: String, keyword: String?) {
+        val ok = sendSmsMessage(context, smsNumber, keyword)
+        if (!ok) {
+            scope.launch {
+                snackbarHostState.showSnackbar("No messaging app available for $label")
+            }
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useNavRail = maxWidth >= 700.dp
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            topBar = {
+                CenterAlignedTopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Shield,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    },
+                    actions = {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.padding(end = 12.dp)
+                        ) {
+                            val badgeLabel = state.activeCounty?.displayName
+                                ?: if (state.showAllRegions) "UK" else state.activeRegion.shortLabel
+                            Text(
+                                text = badgeLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground
+                    )
+                )
+            },
+            bottomBar = {
+                if (!useNavRail) {
+                    NavigationBar(
+                        windowInsets = WindowInsets.navigationBars,
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ) {
+                        topDestinations.forEach { dest ->
+                            val selected = currentDestination?.hierarchy?.any { it.route == dest.route } == true
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { navigateTopLevel(dest.route) },
+                                modifier = Modifier.testTag(dest.testTag),
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = stringResource(dest.labelRes)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(dest.labelRes),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (useNavRail) {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        topDestinations.forEach { dest ->
+                            val selected = currentDestination?.hierarchy?.any { it.route == dest.route } == true
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { navigateTopLevel(dest.route) },
+                                modifier = Modifier.testTag(dest.testTag),
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = stringResource(dest.labelRes)
+                                    )
+                                },
+                                label = {
+                                    Text(text = stringResource(dest.labelRes))
+                                }
+                            )
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+
+                NavHost(
+                    navController = navController,
+                    startDestination = Routes.DIRECTORY,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    composable(Routes.DIRECTORY) {
+                        DirectoryScreen(
+                            state = state,
+                            onSelectRegion = { region -> viewModel.selectRegion(region) },
+                            onSelectAllRegions = { viewModel.setShowAllRegions(true) },
+                            onOpenCountyPicker = { viewModel.openCountyPicker() },
+                            onClearCounty = { viewModel.selectCounty(null) },
+                            onToggleLocalCountyOnly = { viewModel.setLocalCountyOnly(it) },
+                            onSelectServiceType = { type -> viewModel.selectServiceType(type) },
+                            onSearchQueryChange = { query -> viewModel.updateSearchQuery(query) },
+                            onOpenDetail = { helpline -> viewModel.openDetail(helpline) },
+                            onCall = { helpline -> triggerDial(helpline.name, helpline.phoneNumber) },
+                            onSms = { helpline ->
+                                helpline.smsNumber?.let { sms ->
+                                    triggerSms(helpline.name, sms, helpline.smsKeyword)
+                                }
+                            },
+                            onToggleFavorite = { helpline -> viewModel.toggleFavorite(helpline) }
+                        )
+                    }
+
+                    composable(Routes.REGIONS) {
+                        RegionsScreen(
+                            state = state,
+                            onSetActiveRegionAndBrowse = { region ->
+                                viewModel.selectRegion(region, switchToRegionOnly = true)
+                                navigateTopLevel(Routes.DIRECTORY)
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Active area set to ${region.displayName}")
+                                }
+                            },
+                            onSelectCountyAndBrowse = { county ->
+                                viewModel.selectCounty(county)
+                                navigateTopLevel(Routes.DIRECTORY)
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Showing helplines for ${county.displayName}")
+                                }
+                            },
+                            onDialQuickNumber = { label, number ->
+                                triggerDial(label, number)
+                            }
+                        )
+                    }
+
+                    composable(Routes.SAVED) {
+                        SavedScreen(
+                            state = state,
+                            onAddPersonalContact = { viewModel.openAddPersonalContact() },
+                            onOpenDetail = { helpline -> viewModel.openDetail(helpline) },
+                            onCall = { helpline -> triggerDial(helpline.name, helpline.phoneNumber) },
+                            onSms = { helpline ->
+                                helpline.smsNumber?.let { sms ->
+                                    triggerSms(helpline.name, sms, helpline.smsKeyword)
+                                }
+                            },
+                            onToggleFavorite = { helpline -> viewModel.toggleFavorite(helpline) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Searchable County Picker Sheet
+    if (state.showCountyPickerSheet) {
+        CountyPickerSheet(
+            activeCounty = state.activeCounty,
+            initialNationFilter = state.activeRegion,
+            countyCounts = state.countyCounts,
+            onSelectCounty = { county -> viewModel.selectCounty(county) },
+            onDismiss = { viewModel.closeCountyPicker() }
+        )
+    }
+
+    // Helpline Detail Bottom Sheet
+    state.selectedHelplineDetail?.let { detail ->
+        HelplineDetailSheet(
+            helpline = detail,
+            onDismiss = { viewModel.closeDetail() },
+            onCall = { triggerDial(detail.name, detail.phoneNumber) },
+            onSms = detail.smsNumber?.let { sms ->
+                { triggerSms(detail.name, sms, detail.smsKeyword) }
+            },
+            onCopyNumber = {
+                copyPhoneToClipboard(context, detail.name, detail.phoneNumber)
+                scope.launch {
+                    snackbarHostState.showSnackbar("Copied ${detail.phoneNumber} to clipboard")
+                }
+            },
+            onOpenWebsite = detail.websiteUrl?.let { url ->
+                {
+                    if (!openExternalWebsite(context, url)) {
+                        scope.launch {
+                            snackbarHostState.showSnackbar("No browser available to open $url")
+                        }
+                    }
+                }
+            },
+            onToggleFavorite = { viewModel.toggleFavorite(detail) },
+            onEditPersonal = if (detail.isUserCreated) {
+                {
+                    viewModel.closeDetail()
+                    viewModel.openEditPersonalContact(detail)
+                }
+            } else {
+                null
+            },
+            onDeletePersonal = if (detail.isUserCreated) {
+                {
+                    viewModel.deletePersonalContact(detail)
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Removed ${detail.name}")
+                    }
+                }
+            } else {
+                null
+            }
+        )
+    }
+
+    // Add / Edit Personal Contact Dialog
+    if (state.showPersonalContactDialog) {
+        PersonalContactDialog(
+            initialContact = state.editingPersonalContact,
+            defaultRegion = state.activeRegion,
+            defaultCounty = state.activeCounty,
+            onDismiss = { viewModel.closePersonalContactDialog() },
+            onSave = { name, org, phone, regionCode, countyCode, serviceType, notes ->
+                val isEdit = state.editingPersonalContact != null
+                viewModel.savePersonalContact(
+                    name = name,
+                    relationshipOrOrg = org,
+                    phoneNumber = phone,
+                    regionCode = regionCode,
+                    countyCode = countyCode,
+                    serviceType = serviceType,
+                    notes = notes
+                )
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        if (isEdit) "Updated $name" else "Saved $name to Personal ICE"
+                    )
+                }
+            }
+        )
+    }
+}

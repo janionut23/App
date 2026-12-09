@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">BeaconLine</string>
+    <string name="nav_directory">Directory</string>
+    <string name="nav_regions">Regions</string>
+    <string name="nav_saved">Saved</string>
+    <string name="search_placeholder">Search UK charities, numbers, or support…</string>
+    <string name="quick_sos_title">Immediate UK Emergency</string>
+    <string name="all_regions">All UK</string>
+    <string name="all_services">All Services</string>
+    <string name="action_call">Call</string>
+    <string name="action_text">Text</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_website">Website</string>
+    <string name="action_set_region">Set Active UK Region</string>
+    <string name="active_region_badge">Active Area</string>
+    <string name="add_personal_contact">Add Personal Contact</string>
+    <string name="edit_personal_contact">Edit Personal Contact</string>
+    <string name="empty_saved_title">No Pinned Helplines Yet</string>
+    <string name="empty_saved_subtitle">Star any UK helpline or add your own personal emergency contacts for instant offline access.</string>
+    <string name="empty_search_title">No Matching UK Helplines</string>
+    <string name="empty_search_subtitle">Try clearing your search or switching to All UK to explore every charity and emergency line.</string>
+    <string name="offline_ready_badge">100% Offline Ready</string>
+    <string name="cd_hero_banner">BeaconLine regional emergency network illustration</string>
+    <string name="cd_empty_state">Compass and emergency contact card illustration</string>
+    <string name="cd_favorite_toggle">Toggle pinned helpline</string>
+    <string name="cd_clear_search">Clear search query</string>
+    <string name="cd_close_sheet">Close helpline details</string>
+    <string name="cd_edit_contact">Edit personal contact</string>
+    <string name="cd_delete_contact">Delete personal contact</string>
+</resources>

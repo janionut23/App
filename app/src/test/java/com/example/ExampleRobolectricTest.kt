@@ -1,0 +1,67 @@
+package com.example
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.HelplineRegion
+import com.example.data.HelplineSeedData
+import com.example.data.ServiceType
+import com.example.data.UkCounty
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class ExampleRobolectricTest {
+
+    @Test
+    fun `read app name from context`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val appName = context.getString(R.string.app_name)
+        assertEquals("BeaconLine", appName)
+    }
+
+    @Test
+    fun `seed data covers UK nations counties and all issue categories`() {
+        val seeded = HelplineSeedData.getAllSeededHelplines()
+        HelplineRegion.entries.forEach { region ->
+            val regionItems = seeded.filter { it.regionCode == region.code }
+            assertTrue("Expected helplines for ${region.code}", regionItems.isNotEmpty())
+        }
+
+        // Verify all public issue categories are populated
+        ServiceType.directoryFilterTypes
+            .filter { it != ServiceType.PERSONAL }
+            .forEach { category ->
+                assertTrue(
+                    "Expected seeded entries for category ${category.name}",
+                    seeded.any { it.type == category }
+                )
+            }
+
+        // Verify all 4 UK nations have counties registered and county-specific charities seeded
+        listOf(
+            HelplineRegion.ENGLAND,
+            HelplineRegion.SCOTLAND,
+            HelplineRegion.WALES,
+            HelplineRegion.NORTHERN_IRELAND
+        ).forEach { nation ->
+            assertTrue(
+                "Expected counties for ${nation.code}",
+                UkCounty.byNation(nation).isNotEmpty()
+            )
+            assertTrue(
+                "Expected county-specific charities for ${nation.code}",
+                seeded.any { it.regionCode == nation.code && it.countyCode != null }
+            )
+        }
+
+        // Verify all countyCodes in seed data map cleanly to UkCounty enum
+        seeded.mapNotNull { it.countyCode }.forEach { code ->
+            assertTrue("Unknown countyCode $code", UkCounty.fromCode(code) != null)
+        }
+    }
+}

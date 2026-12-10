@@ -91,6 +91,65 @@ class HelplineRepository(
         helplineDao.deleteUserContact(id)
     }
 
+    suspend fun importCharities(drafts: List<ImportCharityDraft>): Int {
+        val selected = drafts.filter { it.selected && it.name.isNotBlank() && it.phoneNumber.isNotBlank() }
+        if (selected.isEmpty()) return 0
+        val entities = selected.map { draft ->
+            val county = UkCounty.fromCode(draft.countyCode)
+            HelplineEntity(
+                id = 0L,
+                seedKey = "${HelplineEntity.IMPORT_SEED_PREFIX}${java.util.UUID.randomUUID()}",
+                name = draft.name.trim(),
+                organization = draft.organization.trim().ifEmpty { draft.name.trim() },
+                phoneNumber = draft.phoneNumber.trim(),
+                smsNumber = draft.smsNumber?.trim()?.takeIf { it.isNotEmpty() },
+                smsKeyword = draft.smsKeyword?.trim()?.takeIf { it.isNotEmpty() },
+                regionCode = county?.nation?.code ?: draft.regionCode,
+                countyCode = county?.code,
+                subRegion = county?.displayName ?: HelplineRegion.fromCode(draft.regionCode).displayName,
+                serviceType = draft.serviceType.name,
+                summary = draft.summary.trim().ifEmpty { "${draft.name.trim()} UK support charity." },
+                whatToExpect = draft.whatToExpect.trim().ifEmpty {
+                    "Imported UK support charity. Confirm opening hours or referral details via phone or website."
+                },
+                availability = draft.availability.trim().ifEmpty { "Check charity website for hours" },
+                languages = draft.languages.trim().ifEmpty { "English" },
+                websiteUrl = draft.websiteUrl?.trim()?.takeIf { it.isNotEmpty() },
+                isPrimaryEmergency = false,
+                isFavorite = false,
+                isUserCreated = false,
+                notes = "Imported via link"
+            )
+        }
+        helplineDao.insertAll(entities)
+        return entities.size
+    }
+
+    suspend fun updateImportedCharity(existing: HelplineEntity, draft: ImportCharityDraft) {
+        val county = UkCounty.fromCode(draft.countyCode)
+        val updated = existing.copy(
+            name = draft.name.trim(),
+            organization = draft.organization.trim().ifEmpty { draft.name.trim() },
+            phoneNumber = draft.phoneNumber.trim(),
+            smsNumber = draft.smsNumber?.trim()?.takeIf { it.isNotEmpty() },
+            smsKeyword = draft.smsKeyword?.trim()?.takeIf { it.isNotEmpty() },
+            regionCode = county?.nation?.code ?: draft.regionCode,
+            countyCode = county?.code,
+            subRegion = county?.displayName ?: HelplineRegion.fromCode(draft.regionCode).displayName,
+            serviceType = draft.serviceType.name,
+            summary = draft.summary.trim().ifEmpty { existing.summary },
+            whatToExpect = draft.whatToExpect.trim().ifEmpty { existing.whatToExpect },
+            availability = draft.availability.trim().ifEmpty { existing.availability },
+            languages = draft.languages.trim().ifEmpty { existing.languages },
+            websiteUrl = draft.websiteUrl?.trim()?.takeIf { it.isNotEmpty() }
+        )
+        helplineDao.updateHelpline(updated)
+    }
+
+    suspend fun deleteImportedCharity(id: Long) {
+        helplineDao.deleteImportedCharity(id)
+    }
+
     companion object {
         const val CURRENT_SEED_VERSION = 4
     }

@@ -16,7 +16,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.LocalPolice
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.OfflineBolt
@@ -196,7 +197,7 @@ fun InfoScreen(
                 }
             }
 
-            // Credits / Collaboration Card
+            // Creators Card
             item(key = "info_credits") {
                 Card(
                     modifier = Modifier
@@ -211,24 +212,28 @@ fun InfoScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text(
-                            text = "Created By",
+                            text = stringResource(R.string.info_creators_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
 
                         CreditPersonRow(
-                            icon = Icons.Rounded.LocalPolice,
-                            badge = "Made by",
-                            name = "PC 843 Jan Moisiu"
+                            icon = Icons.Rounded.Code,
+                            badge = stringResource(R.string.info_creator_badge),
+                            name = stringResource(R.string.info_creator_jan_name),
+                            description = stringResource(R.string.info_creator_jan_desc),
+                            modifier = Modifier.testTag("info_creator_jan")
                         )
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                         CreditPersonRow(
-                            icon = Icons.Rounded.Groups,
-                            badge = "In collaboration with",
-                            name = "PC 712 Ethan O'Shea"
+                            icon = Icons.AutoMirrored.Rounded.FactCheck,
+                            badge = stringResource(R.string.info_creator_badge),
+                            name = stringResource(R.string.info_creator_ethan_name),
+                            description = stringResource(R.string.info_creator_ethan_desc),
+                            modifier = Modifier.testTag("info_creator_ethan")
                         )
                     }
                 }
@@ -261,8 +266,8 @@ fun InfoScreen(
 
                         FeatureGuideRow(
                             icon = Icons.Rounded.QrCode2,
-                            title = "Scannable QR Codes at the Scene",
-                            description = "Select any helpline or contact and tap QR Code so members of the public can scan the website or contact card onto their own phone."
+                            title = stringResource(R.string.info_feature_qr_print_title),
+                            description = stringResource(R.string.info_feature_qr_print_desc)
                         )
 
                         FeatureGuideRow(
@@ -281,11 +286,13 @@ fun InfoScreen(
 private fun CreditPersonRow(
     icon: ImageVector,
     badge: String,
-    name: String
+    name: String,
+    description: String,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Surface(
@@ -301,17 +308,29 @@ private fun CreditPersonRow(
                     .size(22.dp)
             )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = badge,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(6.dp)
+            ) {
+                Text(
+                    text = badge,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                )
+            }
             Text(
                 text = name,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

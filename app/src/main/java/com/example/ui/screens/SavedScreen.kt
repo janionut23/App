@@ -20,11 +20,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddLink
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -48,6 +50,7 @@ import com.example.ui.components.HelplineCard
 fun SavedScreen(
     state: BeaconUiState,
     onAddPersonalContact: () -> Unit,
+    onImportFromLink: () -> Unit,
     onOpenDetail: (HelplineEntity) -> Unit,
     onCall: (HelplineEntity) -> Unit,
     onSms: (HelplineEntity) -> Unit,
@@ -113,9 +116,52 @@ fun SavedScreen(
                 }
             }
 
+            item(key = "saved_quick_actions") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onAddPersonalContact,
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("saved_add_contact_button"),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Add Contact", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = onImportFromLink,
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("saved_import_link_button"),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AddLink,
+                            contentDescription = stringResource(R.string.cd_import_link),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.action_import_link), maxLines = 1)
+                    }
+                }
+            }
+
             if (personalContacts.isEmpty() && pinnedOfficial.isEmpty()) {
                 item(key = "empty_saved") {
-                    EmptySavedCard(onAddPersonalContact = onAddPersonalContact)
+                    EmptySavedCard(
+                        onAddPersonalContact = onAddPersonalContact,
+                        onImportFromLink = onImportFromLink
+                    )
                 }
             } else {
                 if (personalContacts.isNotEmpty()) {
@@ -185,7 +231,8 @@ fun SavedScreen(
 
 @Composable
 private fun EmptySavedCard(
-    onAddPersonalContact: () -> Unit
+    onAddPersonalContact: () -> Unit,
+    onImportFromLink: () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -221,20 +268,42 @@ private fun EmptySavedCard(
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(2.dp))
-            Button(
-                onClick = onAddPersonalContact,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("empty_add_personal_button"),
-                shape = RoundedCornerShape(12.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.add_personal_contact))
+                Button(
+                    onClick = onAddPersonalContact,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("empty_add_personal_button"),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Add Contact", maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onImportFromLink,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("empty_import_link_button"),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AddLink,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.action_import_link), maxLines = 1)
+                }
             }
         }
     }

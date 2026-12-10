@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocalPhone
+import androidx.compose.material.icons.rounded.AddLink
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Info
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -60,7 +62,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ui.BeaconViewModel
 import com.example.ui.components.CountyPickerSheet
+import com.example.ui.components.EditImportedCharityDialog
 import com.example.ui.components.HelplineDetailSheet
+import com.example.ui.components.ImportCharityLinkDialog
 import com.example.ui.components.PersonalContactDialog
 import com.example.ui.components.copyPhoneToClipboard
 import com.example.ui.components.dialPhoneNumber
@@ -200,6 +204,19 @@ fun BeaconLineApp(
                         }
                     },
                     actions = {
+                        val isOnDirectory = currentDestination?.hierarchy?.any { it.route == Routes.DIRECTORY } == true
+                        if (isOnDirectory) {
+                            IconButton(
+                                onClick = { viewModel.openImportLinkDialog() },
+                                modifier = Modifier.testTag("directory_header_import_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AddLink,
+                                    contentDescription = stringResource(R.string.cd_import_link),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                         Surface(
                             color = MaterialTheme.colorScheme.primaryContainer,
                             shape = MaterialTheme.shapes.small,
@@ -336,6 +353,7 @@ fun BeaconLineApp(
                         SavedScreen(
                             state = state,
                             onAddPersonalContact = { viewModel.openAddPersonalContact() },
+                            onImportFromLink = { viewModel.openImportLinkDialog() },
                             onOpenDetail = { helpline -> viewModel.openDetail(helpline) },
                             onCall = { helpline -> triggerDial(helpline.name, helpline.phoneNumber) },
                             onSms = { helpline ->
@@ -391,23 +409,39 @@ fun BeaconLineApp(
                 }
             },
             onToggleFavorite = { viewModel.toggleFavorite(detail) },
-            onEditPersonal = if (detail.isUserCreated) {
-                {
-                    viewModel.closeDetail()
-                    viewModel.openEditPersonalContact(detail)
-                }
-            } else {
-                null
-            },
-            onDeletePersonal = if (detail.isUserCreated) {
-                {
-                    viewModel.deletePersonalContact(detail)
-                    scope.launch {
-                        snackbarHostState.showSnackbar("Removed ${detail.name}")
+            onEditPersonal = when {
+                detail.isUserCreated -> {
+                    {
+                        viewModel.closeDetail()
+                        viewModel.openEditPersonalContact(detail)
                     }
                 }
-            } else {
-                null
+                detail.isImported -> {
+                    {
+                        viewModel.closeDetail()
+                        viewModel.openEditImportedCharity(detail)
+                    }
+                }
+                else -> null
+            },
+            onDeletePersonal = when {
+                detail.isUserCreated -> {
+                    {
+                        viewModel.deletePersonalContact(detail)
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Removed ${detail.name}")
+                        }
+                    }
+                }
+                detail.isImported -> {
+                    {
+                        viewModel.deleteImportedCharity(detail)
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Removed ${detail.name}")
+                        }
+                    }
+                }
+                else -> null
             }
         )
     }
@@ -434,6 +468,48 @@ fun BeaconLineApp(
                     snackbarHostState.showSnackbar(
                         if (isEdit) "Updated $name" else "Saved $name to Personal ICE"
                     )
+                }
+            }
+        )
+    }
+
+    // Import Charities via Link Dialog
+    if (state.showImportLinkDialog) {
+        ImportCharityLinkDialog(
+            step = state.importLinkStep,
+            defaultRegion = state.activeRegion,
+            defaultCounty = state.activeCounty,
+            onFetchLink = { url -> viewModel.fetchImportLink(url) },
+            onManualEntry = { url -> viewModel.startManualImportEntry(url) },
+            onBackToUrl = { viewModel.resetImportPreviewToUrl() },
+            onUpdateDraft = { draftId, updater -> viewModel.updateImportDraft(draftId, updater) },
+            onToggleAll = { selected -> viewModel.toggleAllImportDrafts(selected) },
+            onSave = {
+                viewModel.saveImportedDrafts { count ->
+                    scope.launch {
+                        val msg = if (count == 1) {
+                            "Imported 1 charity into directory"
+                        } else {
+                            "Imported $count charities into directory"
+                        }
+                        snackbarHostState.showSnackbar(msg)
+                    }
+                }
+            },
+            onDismiss = { viewModel.closeImportLinkDialog() }
+        )
+    }
+
+    // Edit Imported Charity Dialog
+    state.editingImportedCharity?.let { imported ->
+        EditImportedCharityDialog(
+            helpline = imported,
+            onDismiss = { viewModel.closeEditImportedCharity() },
+            onSave = { draft ->
+                viewModel.saveEditedImportedCharity(draft) {
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Updated ${draft.name}")
+                    }
                 }
             }
         )

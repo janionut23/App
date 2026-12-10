@@ -3,10 +3,13 @@ package com.example.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.CharityLinkImporter
 import com.example.data.HelplineDatabase
 import com.example.data.HelplineEntity
 import com.example.data.HelplineRegion
 import com.example.data.HelplineRepository
+import com.example.data.ImportCharityDraft
+import com.example.data.ImportSourceFormat
 import com.example.data.RegionPreferencesRepository
 import com.example.data.ServiceType
 import com.example.data.UkCounty
@@ -16,6 +19,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+sealed interface ImportLinkStep {
+    data object Idle : ImportLinkStep
+    data class Loading(val url: String) : ImportLinkStep
+    data class Preview(
+        val sourceUrl: String,
+        val format: ImportSourceFormat,
+        val drafts: List<ImportCharityDraft>
+    ) : ImportLinkStep
+    data class Error(val url: String, val message: String) : ImportLinkStep
+}
 
 data class BeaconUiState(
     val isLoading: Boolean = true,
@@ -34,7 +48,10 @@ data class BeaconUiState(
     val selectedHelplineDetail: HelplineEntity? = null,
     val showPersonalContactDialog: Boolean = false,
     val editingPersonalContact: HelplineEntity? = null,
-    val showCountyPickerSheet: Boolean = false
+    val showCountyPickerSheet: Boolean = false,
+    val showImportLinkDialog: Boolean = false,
+    val importLinkStep: ImportLinkStep = ImportLinkStep.Idle,
+    val editingImportedCharity: HelplineEntity? = null
 )
 
 private data class FilterParams(
@@ -46,11 +63,21 @@ private data class FilterParams(
     val searchQuery: String
 )
 
-private data class DialogParams(
+private data class CoreDialogState(
     val selectedDetailId: Long?,
     val showPersonalDialog: Boolean,
     val editingContact: HelplineEntity?,
     val showCountyPicker: Boolean
+)
+
+private data class DialogParams(
+    val selectedDetailId: Long?,
+    val showPersonalDialog: Boolean,
+    val editingContact: HelplineEntity?,
+    val showCountyPicker: Boolean,
+    val showImportDialog: Boolean,
+    val importStep: ImportLinkStep,
+    val editingImported: HelplineEntity?
 )
 
 class BeaconViewModel(application: Application) : AndroidViewModel(application) {
@@ -66,6 +93,9 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
     private val showPersonalDialog = MutableStateFlow(false)
     private val editingContact = MutableStateFlow<HelplineEntity?>(null)
     private val showCountyPicker = MutableStateFlow(false)
+    private val showImportDialog = MutableStateFlow(false)
+    private val importStep = MutableStateFlow<ImportLinkStep>(ImportLinkStep.Idle)
+    private val editingImported = MutableStateFlow<HelplineEntity?>(null)
     private val isSeeded = MutableStateFlow(false)
 
     init {
@@ -99,13 +129,36 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    private val dialogFlow = combine(
+    private val coreDialogFlow = combine(
         selectedDetailId,
         showPersonalDialog,
         editingContact,
         showCountyPicker
     ) { detailId, showDialog, editing, countySheet ->
-        DialogParams(detailId, showDialog, editing, countySheet)
+        CoreDialogState(detailId, showDialog, editing, countySheet)
+    }
+
+    private val importDialogFlow = combine(
+        showImportDialog,
+        importStep,
+        editingImported
+    ) { showImport, step, editImported ->
+        Triple(showImport, step, editImported)
+    }
+
+    private val dialogFlow = combine(
+        coreDialogFlow,
+        importDialogFlow
+    ) { core, importState ->
+        DialogParams(
+            selectedDetailId = core.selectedDetailId,
+            showPersonalDialog = core.showPersonalDialog,
+            editingContact = core.editingContact,
+            showCountyPicker = core.showCountyPicker,
+            showImportDialog = importState.first,
+            importStep = importState.second,
+            editingImported = importState.third
+        )
     }
 
     val uiState: StateFlow<BeaconUiState> = combine(
@@ -201,7 +254,10 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
             selectedHelplineDetail = detailItem,
             showPersonalContactDialog = dialog.showPersonalDialog,
             editingPersonalContact = dialog.editingContact,
-            showCountyPickerSheet = dialog.showCountyPicker
+            showCountyPickerSheet = dialog.showCountyPicker,
+            showImportLinkDialog = dialog.showImportDialog,
+            importLinkStep = dialog.importStep,
+            editingImportedCharity = dialog.editingImported
         )
     }.stateIn(
         scope = viewModelScope,
@@ -326,6 +382,123 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
     fun deletePersonalContact(helpline: HelplineEntity) {
         viewModelScope.launch {
             repository.deletePersonalContact(helpline.id)
+            if (selectedDetailId.value == helpline.id) {
+                selectedDetailId.value = null
+            }
+        }
+    }
+
+    fun openImportLinkDialog() {
+        importStep.value = ImportLinkStep.Idle
+        showImportDialog.value = true
+    }
+
+    fun closeImportLinkDialog() {
+        showImportDialog.value = false
+        importStep.value = ImportLinkStep.Idle
+    }
+
+    fun resetImportPreviewToUrl() {
+        val currentUrl = when (val step = importStep.value) {
+            is ImportLinkStep.Preview -> step.sourceUrl
+            is ImportLinkStep.Error -> step.url
+            else -> ""
+        }
+        importStep.value = if (currentUrl.isNotBlank()) {
+            ImportLinkStep.Error(currentUrl, "Edit or paste a different link to try again.")
+        } else {
+            ImportLinkStep.Idle
+        }
+    }
+
+    fun fetchImportLink(rawUrl: String) {
+        val trimmed = rawUrl.trim()
+        importStep.value = ImportLinkStep.Loading(trimmed)
+        viewModelScope.launch {
+            val existing = uiState.value.allHelplines
+            runCatching {
+                CharityLinkImporter.fetchAndParse(trimmed, existing)
+            }.onSuccess { result ->
+                importStep.value = ImportLinkStep.Preview(
+                    sourceUrl = result.sourceUrl,
+                    format = result.format,
+                    drafts = result.drafts
+                )
+            }.onFailure { error ->
+                val message = error.message?.takeIf { it.isNotBlank() }
+                    ?: "Could not reach that link. Check your internet connection or try a JSON/CSV/website link."
+                importStep.value = ImportLinkStep.Error(trimmed, message)
+            }
+        }
+    }
+
+    fun startManualImportEntry(rawUrl: String) {
+        val cleanUrl = runCatching { CharityLinkImporter.normalizeAndRewriteUrl(rawUrl) }
+            .getOrDefault(rawUrl.trim())
+        val activeState = uiState.value
+        val draft = ImportCharityDraft(
+            name = "",
+            organization = "",
+            phoneNumber = "",
+            websiteUrl = cleanUrl.ifBlank { null },
+            regionCode = activeState.activeRegion.code,
+            countyCode = activeState.activeCounty?.code
+        )
+        importStep.value = ImportLinkStep.Preview(
+            sourceUrl = cleanUrl,
+            format = ImportSourceFormat.WEBPAGE,
+            drafts = listOf(draft)
+        )
+    }
+
+    fun updateImportDraft(draftId: String, updater: (ImportCharityDraft) -> ImportCharityDraft) {
+        val current = importStep.value as? ImportLinkStep.Preview ?: return
+        val existing = uiState.value.allHelplines
+        val updatedList = current.drafts.map { draft ->
+            if (draft.draftId == draftId) updater(draft) else draft
+        }
+        importStep.value = current.copy(
+            drafts = CharityLinkImporter.markDuplicates(updatedList, existing)
+        )
+    }
+
+    fun toggleAllImportDrafts(selected: Boolean) {
+        val current = importStep.value as? ImportLinkStep.Preview ?: return
+        importStep.value = current.copy(
+            drafts = current.drafts.map { it.copy(selected = selected) }
+        )
+    }
+
+    fun saveImportedDrafts(onComplete: (Int) -> Unit) {
+        val current = importStep.value as? ImportLinkStep.Preview ?: return
+        viewModelScope.launch {
+            val count = repository.importCharities(current.drafts)
+            showImportDialog.value = false
+            importStep.value = ImportLinkStep.Idle
+            onComplete(count)
+        }
+    }
+
+    fun openEditImportedCharity(helpline: HelplineEntity) {
+        editingImported.value = helpline
+    }
+
+    fun closeEditImportedCharity() {
+        editingImported.value = null
+    }
+
+    fun saveEditedImportedCharity(draft: ImportCharityDraft, onComplete: () -> Unit) {
+        val existing = editingImported.value ?: return
+        viewModelScope.launch {
+            repository.updateImportedCharity(existing, draft)
+            editingImported.value = null
+            onComplete()
+        }
+    }
+
+    fun deleteImportedCharity(helpline: HelplineEntity) {
+        viewModelScope.launch {
+            repository.deleteImportedCharity(helpline.id)
             if (selectedDetailId.value == helpline.id) {
                 selectedDetailId.value = null
             }

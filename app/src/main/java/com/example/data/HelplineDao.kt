@@ -15,13 +15,13 @@ interface HelplineDao {
     @Query("SELECT * FROM helplines WHERE isFavorite = 1 OR isUserCreated = 1 ORDER BY isUserCreated DESC, isPrimaryEmergency DESC, name ASC")
     fun observeSavedHelplines(): Flow<List<HelplineEntity>>
 
-    @Query("SELECT COUNT(*) FROM helplines WHERE seedKey IS NOT NULL")
+    @Query("SELECT COUNT(*) FROM helplines WHERE seedKey IS NOT NULL AND seedKey NOT LIKE 'import_%'")
     suspend fun getSeededCount(): Int
 
     @Query("SELECT seedKey FROM helplines WHERE isFavorite = 1 AND seedKey IS NOT NULL")
     suspend fun getFavoriteSeedKeys(): List<String>
 
-    @Query("DELETE FROM helplines WHERE isUserCreated = 0")
+    @Query("DELETE FROM helplines WHERE isUserCreated = 0 AND (seedKey IS NULL OR seedKey NOT LIKE 'import_%')")
     suspend fun deleteAllSeeded()
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -38,4 +38,7 @@ interface HelplineDao {
 
     @Query("DELETE FROM helplines WHERE id = :id AND isUserCreated = 1")
     suspend fun deleteUserContact(id: Long)
+
+    @Query("DELETE FROM helplines WHERE id = :id AND seedKey LIKE 'import_%'")
+    suspend fun deleteImportedCharity(id: Long)
 }

@@ -13,7 +13,9 @@
     <string name="action_copy">Copy</string>
     <string name="action_website">Website</string>
     <string name="action_qr_code">QR Code</string>
+    <string name="action_print_slip">Print Slip</string>
     <string name="cd_qr_code">Scannable QR code</string>
+    <string name="cd_print_slip">Print helpline slip</string>
     <string name="action_set_region">Set Active UK Region</string>
     <string name="active_region_badge">Active Area</string>
     <string name="add_personal_contact">Add Personal Contact</string>
@@ -30,4 +32,15 @@
     <string name="cd_close_sheet">Close helpline details</string>
     <string name="cd_edit_contact">Edit personal contact</string>
     <string name="cd_delete_contact">Delete personal contact</string>
+    <string name="info_creators_title">Creators</string>
+    <string name="info_creator_badge">Creator</string>
+    <string name="info_creator_jan_name">PC 843 Jan Moisiu</string>
+    <string name="info_creator_jan_desc">Built and programmed PocketBeacon, developing the offline UK helpline architecture, instant county filtering, scannable QR code generation, and Bluetooth thermal and system slip printing.</string>
+    <string name="info_creator_ethan_name">PC 712 Ethan O\'Shea</string>
+    <string name="info_creator_ethan_desc">Gathered verified UK charity and helpline information and provided frontline design input to keep support details fast and practical for Police officers on duty.</string>
+    <string name="info_feature_qr_print_title">Scannable QR Codes &amp; Slip Printing</string>
+    <string name="info_feature_qr_print_desc">Select any helpline or contact to display a scannable QR code or print a handout slip via a paired Bluetooth thermal printer or Android Print.</string>
+    <string name="action_import_link">Import Link</string>
+    <string name="cd_import_link">Import charities from a link</string>
+    <string name="import_dialog_title">Import Charities via Link</string>
 </resources>

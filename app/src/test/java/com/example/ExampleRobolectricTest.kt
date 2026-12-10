@@ -6,6 +6,8 @@ import com.example.data.HelplineRegion
 import com.example.data.HelplineSeedData
 import com.example.data.ServiceType
 import com.example.data.UkCounty
+import com.example.print.EscPosReceiptBuilder
+import com.example.ui.components.QrContentMode
 import com.example.ui.components.buildVCardPayload
 import com.example.ui.components.encodeQrBitMatrix
 import org.junit.Assert.assertEquals
@@ -95,5 +97,40 @@ class ExampleRobolectricTest {
         val websiteQr = encodeQrBitMatrix(helpline.websiteUrl!!)
         assertNotNull(websiteQr)
         assertTrue((websiteQr?.width ?: 0) >= 21)
+    }
+
+    @Test
+    fun `builds ESC POS thermal receipt with charity info SMS availability footer and raster QR`() {
+        val helplineWithSms = HelplineSeedData.getAllSeededHelplines().first {
+            !it.smsNumber.isNullOrBlank() && !it.websiteUrl.isNullOrBlank()
+        }
+
+        val websiteReceipt = EscPosReceiptBuilder.buildReceiptBytes(
+            helpline = helplineWithSms,
+            qrMode = QrContentMode.WEBSITE
+        )
+        val asciiWebsite = websiteReceipt.toString(Charsets.US_ASCII)
+        assertTrue(asciiWebsite.contains(helplineWithSms.name))
+        assertTrue(asciiWebsite.contains("TEL: ${helplineWithSms.phoneNumber}"))
+        assertTrue(asciiWebsite.contains("SMS:"))
+        assertTrue(asciiWebsite.contains("WEB: ${helplineWithSms.websiteUrl}"))
+        assertTrue(asciiWebsite.contains("HOURS:"))
+        assertTrue(asciiWebsite.contains("Scan QR for Website"))
+        assertTrue(asciiWebsite.contains("PocketBeacon"))
+
+        // Verify GS v 0 raster command (0x1D 0x76 0x30) is embedded
+        val hasGsV0 = websiteReceipt.indices.any { idx ->
+            idx + 2 < websiteReceipt.size &&
+                websiteReceipt[idx] == 0x1D.toByte() &&
+                websiteReceipt[idx + 1] == 0x76.toByte() &&
+                websiteReceipt[idx + 2] == 0x30.toByte()
+        }
+        assertTrue("Expected GS v 0 raster QR command in ESC/POS bytes", hasGsV0)
+
+        val contactReceipt = EscPosReceiptBuilder.buildReceiptBytes(
+            helpline = helplineWithSms,
+            qrMode = QrContentMode.CONTACT_CARD
+        )
+        assertTrue(contactReceipt.toString(Charsets.US_ASCII).contains("Scan QR to Save Contact"))
     }
 }

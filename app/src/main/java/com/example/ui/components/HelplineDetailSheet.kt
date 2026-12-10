@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.OpenInBrowser
+import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Sms
@@ -75,6 +76,7 @@ fun HelplineDetailSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val style = serviceVisualStyle(helpline.type)
     var showQrDialog by remember(helpline.id) { mutableStateOf(false) }
+    var showPrintDialog by remember(helpline.id) { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -360,30 +362,52 @@ fun HelplineDetailSheet(
                     }
                 }
 
-                OutlinedButton(
-                    onClick = { showQrDialog = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .testTag("detail_qr_button"),
-                    shape = RoundedCornerShape(12.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.QrCode2,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (!helpline.websiteUrl.isNullOrBlank()) {
-                            "QR Code • Website & Contact"
-                        } else {
-                            "QR Code • Contact Details"
-                        }
-                    )
+                    OutlinedButton(
+                        onClick = { showQrDialog = true },
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("detail_qr_button"),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.QrCode2,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.action_qr_code),
+                            maxLines = 1
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = { showPrintDialog = true },
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("detail_print_button"),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Print,
+                            contentDescription = stringResource(R.string.cd_print_slip),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.action_print_slip),
+                            maxLines = 1
+                        )
+                    }
                 }
 
-                if (helpline.isUserCreated && onEditPersonal != null && onDeletePersonal != null) {
+                if ((helpline.isUserCreated || helpline.isImported) && onEditPersonal != null && onDeletePersonal != null) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -432,6 +456,13 @@ fun HelplineDetailSheet(
         QrCodeDialog(
             helpline = helpline,
             onDismiss = { showQrDialog = false }
+        )
+    }
+
+    if (showPrintDialog) {
+        PrintSlipDialog(
+            helpline = helpline,
+            onDismiss = { showPrintDialog = false }
         )
     }
 }

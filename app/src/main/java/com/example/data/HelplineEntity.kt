@@ -34,4 +34,11 @@ data class HelplineEntity(
 
     val type: ServiceType
         get() = ServiceType.fromName(serviceType)
+
+    val isImported: Boolean
+        get() = seedKey?.startsWith(IMPORT_SEED_PREFIX) == true
+
+    companion object {
+        const val IMPORT_SEED_PREFIX = "import_"
+    }
 }

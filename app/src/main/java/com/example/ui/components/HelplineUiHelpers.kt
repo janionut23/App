@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.LocalHospital
 import androidx.compose.material.icons.rounded.Man
 import androidx.compose.material.icons.rounded.MilitaryTech
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PublishedWithChanges
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VolunteerActivism
@@ -128,6 +129,12 @@ fun serviceVisualStyle(serviceType: ServiceType): ServiceVisualStyle {
             accentColor = if (dark) Color(0xFF6EE7B7) else Color(0xFF047857),
             containerColor = if (dark) Color(0xFF064E3B) else Color(0xFFD1FAE5),
             onContainerColor = if (dark) Color(0xFFD1FAE5) else Color(0xFF064E3B)
+        )
+        ServiceType.REHABILITATION -> ServiceVisualStyle(
+            icon = Icons.Rounded.PublishedWithChanges,
+            accentColor = if (dark) Color(0xFF38BDF8) else Color(0xFF0369A1),
+            containerColor = if (dark) Color(0xFF0C4A6E) else Color(0xFFE0F2FE),
+            onContainerColor = if (dark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E)
         )
         ServiceType.OLDER_BEREAVEMENT -> ServiceVisualStyle(
             icon = Icons.Rounded.VolunteerActivism,

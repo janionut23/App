@@ -60,10 +60,15 @@ enum class ServiceType(
         description = "Victim Support, Crimestoppers, NCDV, Citizens Advice, ACAS & Stop Hate UK",
         urgencyOrder = 10
     ),
+    REHABILITATION(
+        label = "Rehabilitation & Offender Support",
+        description = "Respect, Stop It Now!, Nacro, Unlock, Pact, Hampton Trust, Sacro & restorative diversion",
+        urgencyOrder = 11
+    ),
     OLDER_BEREAVEMENT(
         label = "Older People, Carers & Grief",
         description = "Age UK, Independent Age, Silver Line, Carers UK, Alzheimer's, Cruse & Marie Curie",
-        urgencyOrder = 11
+        urgencyOrder = 12
     );
 
     companion object {
@@ -81,6 +86,7 @@ enum class ServiceType(
             MEDICAL_ADDICTION,
             HOUSING_DEBT,
             LEGAL_RIGHTS,
+            REHABILITATION,
             OLDER_BEREAVEMENT,
             PERSONAL
         )

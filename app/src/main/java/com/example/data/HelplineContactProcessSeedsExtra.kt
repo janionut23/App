@@ -284,6 +284,196 @@ internal object HelplineContactProcessSeedsExtra {
             "Callers can register for local Cruse branch bereavement counselling or traumatic-loss support.",
             "Officer Tip: Sudden Death Notification Support",
             "Include on bereavement handoff cards alongside Family Liaison Officer details—Cruse supports long after the first week."
+        ),
+        "uk_stop_it_now" to steps(
+            "Call 0808 1000 900 or Anonymous Live Chat",
+            "Freephone Mon–Thu 9am–9pm & Fri 9am–5pm; callers do not need to give their real name unless immediate child risk requires escalation.",
+            "Non-Judgemental Risk & Trigger Check",
+            "Specialist child-protection practitioners talk calmly through sexual thoughts, online behaviour, or arrest/bail distress.",
+            "Deter & Prevent Self-Help Modules",
+            "Callers access structured Get Help behavioural modules, Inform Plus/Engage group work, and ongoing therapy options.",
+            "Officer Tip: High-Value Custody & Bail Handout",
+            "Give to suspects released under investigation or bail for online sexual/IIOC offences—self-referral reduces acute suicide and reoffending risk."
+        ),
+        "uk_safer_living_foundation" to steps(
+            "Call 0115 848 4707 (Mon–Fri 9am–5pm)",
+            "Direct prevention & self-referral line for adults concerned about sexual thoughts toward children or reoffending risk.",
+            "Confidential Clinical Intake Screen",
+            "Psychologists and trained staff assess readiness, risk triggers, and suitability for the Aurora Prevention Project.",
+            "Therapy Groups & Community Circles",
+            "Accepted callers receive free CBT-informed prevention sessions, emotional-regulation coaching, or prison/community Circles.",
+            "Officer Tip: Complements MOSOVO & Probation",
+            "Self-referrals are welcomed without a conviction; highlight SLF alongside Stop It Now! across Nottinghamshire and nationally."
+        ),
+        "uk_circles_uk" to steps(
+            "Call 0118 950 0068 (Mon–Fri 9am–5pm)",
+            "Connects probation, police public-protection teams, and local CoSA providers across England and Wales.",
+            "Statutory & Risk Suitability Screen",
+            "CoSA coordinators review OASys/ARMS risk assessments, accommodation stability, and licence conditions with supervising officers.",
+            "Weekly Volunteer Accountability Circle",
+            "A vetted circle of 3–5 local volunteers meets the core member weekly to challenge distorted thinking and prevent isolation.",
+            "Officer Tip: Share with MOSOVO / MAPPA Leads",
+            "CoSA works best alongside police offender management—flag high-isolation prison leavers early to local regional Circles hubs."
+        ),
+        "uk_hampton_trust" to steps(
+            "Call 023 8000 9898 (Mon–Fri 9am–5pm)",
+            "Direct programmes office for Hampton Trust perpetrator interventions and police CARA conditional-caution schemes.",
+            "Conditional Caution or Readiness Screen",
+            "Practitioners verify CARA conditional-caution eligibility (first-time standard/medium DA) or Pathways to Change suitability.",
+            "Structured Behaviour-Change Workshops",
+            "Participants attend two group workshops (CARA) or longer accountability programmes while partner support runs separately.",
+            "Officer Tip: Out-of-Court Disposal Option",
+            "Where force policy permits a CARA conditional caution for first-time domestic incidents, verify victim views and record referral on custody systems."
+        ),
+        "uk_make_a_change" to steps(
+            "Call 03000 20 25 25 (Mon–Fri 9am–5pm)",
+            "Hub enquiry & referral line (use Respect 0808 8024 040 if outside Durham, Newcastle, Sunderland, or Coventry hubs).",
+            "Early-Intervention Assessment",
+            "Dedicated practitioners explore relationship triggers, coercive behaviour, and motivation to change before harm escalates.",
+            "1-to-1 / Group Work + Partner Support",
+            "Participants join tailored behaviour-change sessions while an independent partner worker supports the current or ex-partner.",
+            "Officer Tip: Pre-Conviction Self-Referral",
+            "No criminal charge is needed to join Make a Change—encourage early self-referral during low-level verbal/domestic callouts."
+        ),
+        "wales_make_a_change" to steps(
+            "Call 01495 291 202 (Mon–Fri 9am–5pm)",
+            "Phoenix DAS Make a Change desk serving Newport, Torfaen, Caerphilly, Blaenau Gwent, and Monmouthshire.",
+            "Welsh-Area Intake & Safety Screen",
+            "Advisers check motivation to stop abusive behaviour and establish safe independent contact for any affected partner.",
+            "Guided Behaviour-Change Coaching",
+            "Delivering 1-to-1 and group early-intervention sessions in English and Welsh across Gwent.",
+            "Officer Tip: South Wales Early Intervention",
+            "For Gwent Police attendances where someone asks for anger/relationship help, provide both this hub and Respect 0808 8024 040."
+        ),
+        "uk_nacro" to steps(
+            "Call 0300 123 1999 (Mon–Fri 9am–5pm)",
+            "Nacro Resettlement Advice Service for prison leavers, people with convictions, and probation/support staff.",
+            "Housing & Disclosure Triage",
+            "Advisers check immediate release homelessness risk, licence conditions, and which cautions/convictions are legally spent.",
+            "Supported Accommodation & Work Links",
+            "Callers receive council housing priority templates, disclosure scripts for employers, and links to local Nacro centres.",
+            "Officer Tip: Reduces Release Reoffending",
+            "Stable housing is the biggest factor preventing repeat offending—hand Nacro details to custody releases facing sofa-surfing."
+        ),
+        "uk_unlock" to steps(
+            "Call 01634 247350 or Text 07824 113848",
+            "Available Mon–Fri 8:45am–4:45pm by phone, SMS, WhatsApp, or confidential web contact at unlock.org.uk.",
+            "Conviction & DBS Period Check",
+            "Peer advisers calculate exact rehabilitation periods under the Rehabilitation of Offenders Act and Police Act filtering rules.",
+            "Practical Employment & Housing Scripts",
+            "Callers receive tailored disclosure letters, insurance options, and guidance to challenge unfair DBS rejections.",
+            "Officer Tip: Helps Desistance After Cautions",
+            "People issued cautions or short sentences often panic about work—Unlock helps them re-enter lawful employment cleanly."
+        ),
+        "uk_prisoners_families" to steps(
+            "Call 0808 808 2003 (Mon–Fri 9am–8pm, Wknd 10am–3pm)",
+            "Freephone helpline run by Pact for partners, parents, and children of people remanded or sentenced into custody.",
+            "Family Stability & Safer Custody Check",
+            "Specialists listen empathetically and flag urgent medical, medication, or self-harm concerns to the prison's safer custody team.",
+            "Visits, Money & Through-the-Gate Links",
+            "Staff guide booking first visits, Assisted Prison Visits travel support, and Pact family-ties release planning.",
+            "Officer Tip: Family Support On Arrest/Remand",
+            "Maintaining positive family ties cuts reoffending—hand this freephone slip to relatives when someone is remanded at court."
+        ),
+        "uk_forward_trust" to steps(
+            "Call 020 3981 5525 (Mon–Fri 9am–5pm)",
+            "Central contact for Forward Trust prison recovery units, community hubs, and employment/enterprise support.",
+            "Substance & Reoffending Assessment",
+            "Recovery workers review drug/alcohol dependence, mental health triggers, and prison-release or probation timelines.",
+            "Integrated Recovery & Desistance Plan",
+            "Connects individuals to detox/recovery groups, sober housing advice, apprenticeships, and lived-experience mentors.",
+            "Officer Tip: Dual Addiction & Crime Driver",
+            "Best suited when acquisitive crime or repeat arrests are driven by alcohol or substance dependence."
+        ),
+        "uk_st_giles" to steps(
+            "Call 020 7708 8000 (Mon–Fri 9am–5pm)",
+            "Main St Giles Trust enquiry hub covering Through the Gate prison leaver aid and SOS+ gang/exploitation exit.",
+            "Peer-Led Lived-Experience Triage",
+            "Caseworkers—many with lived experience of custody—build rapid trust and identify housing, debt, or gang threats.",
+            "Intensive Practical Casework",
+            "Supports ID/bank setup, emergency accommodation, universal credit, and safe exit from county lines networks.",
+            "Officer Tip: Strong Credibility With Repeat Offenders",
+            "Individuals who distrust statutory agencies often engage better with St Giles peer mentors who have lived through prison."
+        ),
+        "scot_sacro" to steps(
+            "Call 0131 624 7270 (Mon–Fri 9am–5pm)",
+            "Scottish national office routing callers to local Sacro throughcare, bail supervision, restorative justice, and Caledonian hubs.",
+            "Scottish Justice & Risk Triage",
+            "Staff assess whether the individual fits Bail Supervision, Diversion from Prosecution, or Caledonian perpetrator work.",
+            "Community Support & Conflict Mediation",
+            "Assigns local Scottish mentors for housing/benefit stability, restorative mediation, or structured domestic behaviour work.",
+            "Officer Tip: Police Scotland Diversion Link",
+            "Ideal across Scotland when considering Fiscal Diversion, bail support, or directing domestic perpetrators toward change."
+        ),
+        "scot_apex_scotland" to steps(
+            "Call 0131 220 0130 (Mon–Fri 9am–5pm)",
+            "Head office connecting callers to Apex Scotland employability and desistance centres across Scottish regions.",
+            "Desistance & Skills Screen",
+            "Advisers check conviction history, disclosure barriers, literacy needs, and work or training goals.",
+            "Employment & Mentoring Pathway",
+            "Builds tailored CVs, conviction-disclosure statements, CSCS/trade training, and long-term mentoring.",
+            "Officer Tip: Scotland Self-Referral Welcome",
+            "Available to anyone 16+ in Scotland with convictions or justice contact—no probation order required to self-refer."
+        ),
+        "ni_niacro" to steps(
+            "Call 028 9032 0157 (Mon–Thu 9am–5pm, Fri 9am–4pm)",
+            "NIACRO Belfast/NI hub supporting people with convictions, prison leavers, and families across all 6 counties.",
+            "Needs, Housing & Disclosure Check",
+            "Staff review post-release accommodation, AccessNI disclosure concerns, and family transport needs (Maghaberry/Magilligan/Hydebank).",
+            "Resettlement, Youth & APAC Links",
+            "Connects callers to NIACRO housing advocacy, job-coaching, youth diversion, and family resettlement support.",
+            "Officer Tip: Key NI Resettlement Partner",
+            "Essential contact for PSNI custody/neighbourhood teams alongside PBNI when individuals need housing or employment post-release."
+        ),
+        "uk_why_me" to steps(
+            "Call 020 4591 1970 (Mon–Fri 9am–5pm)",
+            "Why Me? central team connecting callers with local Restorative Justice services across England and Wales.",
+            "Voluntary Accountability Check",
+            "Trained RJ facilitators check both parties participate voluntarily and the perpetrator accepts responsibility for harm caused.",
+            "Facilitated Restorative Conference",
+            "After careful preparation, facilitators run safe indirect letters or face-to-face meetings focused on accountability and repair.",
+            "Officer Tip: Requires Full Victim Consent",
+            "Restorative Justice is strictly victim-led—explain Why Me? to suspects taking responsibility while never pressuring victims."
+        ),
+        "uk_coram_leap" to steps(
+            "Call 020 7561 3700 (Mon–Fri 9am–5pm)",
+            "Coram Leap programme desk delivering youth conflict-management, anger-regulation, and knife-crime diversion courses.",
+            "Youth Conflict Trigger Assessment",
+            "Youth practitioners assess patterns of peer violence, school exclusion, and emotional escalation triggers.",
+            "De-Escalation & Peer Leadership Groups",
+            "Young people (11–25) complete practical conflict-resolution training to pause reactions and exit cycles of violence.",
+            "Officer Tip: Youth Diversion & Schools Link",
+            "Share with Youth Offending Teams, schools officers, or parents of teens struggling with anger or peer retaliation."
+        ),
+        "uk_catch22" to steps(
+            "Call 020 7336 4800 (Mon–Fri 9am–5pm)",
+            "Catch22 central desk linking callers to regional youth justice diversion, county lines exit, and probation resettlement hubs.",
+            "Justice Diversion & Exploitation Triage",
+            "Specialist caseworkers screen for criminal exploitation (CCE), out-of-court diversion eligibility, or resettlement gaps.",
+            "1-to-1 Mentoring & Education/Work Plan",
+            "Delivers structured weekly mentoring, safe relocation support, and links back into training or lawful employment.",
+            "Officer Tip: Dual Offender & Exploited Check",
+            "Young people arrested for drug/weapon supply may be victims of criminal exploitation—flag NRM indicators alongside Catch22 diversion."
+        ),
+        "uk_switchback" to steps(
+            "Call 020 7650 8989 (Mon–Fri 9am–5pm)",
+            "Switchback referral & enquiry line for young men aged 18–30 in or leaving London prisons.",
+            "Voluntary Custody Opt-In",
+            "Mentors meet the young man inside prison before release to confirm voluntary commitment to building a stable life.",
+            "Long-Term Gate-to-Community Mentoring",
+            "Mentors meet them at the prison gate and provide daily support across housing, real-job training, and routine.",
+            "Officer Tip: London Young Men (18–30)",
+            "Recommend to London custody/IOM teams or families of young men preparing to leave HMP Isis, Pentonville, Thameside, or Wormwood Scrubs."
+        ),
+        "uk_key4life" to steps(
+            "Call 0117 941 5858 (Mon–Fri 9am–5pm)",
+            "Key4Life office coordinating prison and community rehabilitation cohorts across London and the South West.",
+            "7-Step Resilience Screening",
+            "Programme staff assess young men (18–30) inside custody or via community diversion for commitment to emotional change.",
+            "Mentoring, Trauma Work & Employment",
+            "Graduates receive bespoke mental-resilience coaching, dedicated mentors, and guaranteed work-experience interviews.",
+            "Officer Tip: Diversion & Prison Cohort Link",
+            "Effective for young adult repeat offenders motivated to break cycles—coordinate referrals through Probation, Prison OMU, or YJS."
         )
     )
 }

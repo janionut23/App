@@ -546,6 +546,8 @@ object CharityLinkImporter {
 
         val text = "$rawCategory $contextText".lowercase()
         return when {
+            text.contains("rehab") || text.contains("perpetrator") || text.contains("offend") || text.contains("probation") || text.contains("resettlement") || text.contains("restorative") || text.contains("behaviour change") || text.contains("behavior change") ->
+                ServiceType.REHABILITATION
             text.contains("veteran") || text.contains("armed forces") || text.contains("military") || text.contains("ssafa") || text.contains("legion") ->
                 ServiceType.VETERANS_FORCES
             text.contains("lgbt") || text.contains("transgender") || text.contains("queer") || text.contains("gay") || text.contains("lesbian") ->

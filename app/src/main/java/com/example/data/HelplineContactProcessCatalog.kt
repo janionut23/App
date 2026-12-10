@@ -253,6 +253,23 @@ object HelplineContactProcessCatalog {
                     description = "Providing the crime reference number and confirming explicit consent lets the person trigger faster civil injunctions or local victim support contact."
                 )
             }
+            ServiceType.REHABILITATION -> {
+                triageStep = ContactProcessStep(
+                    number = 2,
+                    title = "Eligibility & Accountability Check",
+                    description = "Practitioners check whether the person is self-referring, on bail/licence, or referred under an out-of-court disposal, assessing safeguarding risk."
+                )
+                supportStep = ContactProcessStep(
+                    number = 3,
+                    title = "Behaviour-Change or Resettlement Plan",
+                    description = "Matches the caller to accredited behaviour-change groups, clinical prevention therapy, restorative dialogue, or $areaLabel housing and employment mentoring."
+                )
+                officerTipStep = ContactProcessStep(
+                    number = 4,
+                    title = "Officer Tip: Voluntary Engagement & Risk",
+                    description = "Note whether self-referral is open or whether custody/diversion/MAPPA referral paperwork is needed—pair domestic perpetrator referrals with separate victim safety planning."
+                )
+            }
             ServiceType.OLDER_BEREAVEMENT -> {
                 triageStep = ContactProcessStep(
                     number = 2,

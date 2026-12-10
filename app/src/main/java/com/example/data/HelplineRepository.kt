@@ -155,6 +155,6 @@ class HelplineRepository(
     }
 
     companion object {
-        const val CURRENT_SEED_VERSION = 6
+        const val CURRENT_SEED_VERSION = 7
     }
 }

@@ -191,6 +191,10 @@ class ExampleUnitTest {
             ServiceType.LGBTQ_SUPPORT,
             CharityLinkImporter.inferServiceType("", "LGBTQ+ youth and family line")
         )
+        assertEquals(
+            ServiceType.REHABILITATION,
+            CharityLinkImporter.inferServiceType("", "Probation offender resettlement and restorative justice")
+        )
     }
 
     @Test
@@ -298,5 +302,39 @@ class ExampleUnitTest {
         pack.forEach { item ->
             assertTrue(ascii.contains(item.phoneNumber))
         }
+    }
+
+    @Test
+    fun rehabilitationCharities_coverAllUkNations_and_resolveBespokeGuides() {
+        val seeded = HelplineSeedData.getAllSeededHelplines()
+        val rehab = seeded.filter { it.type == ServiceType.REHABILITATION }
+        assertTrue("Expected at least 18 rehabilitation charities, got ${rehab.size}", rehab.size >= 18)
+
+        HelplineRegion.entries.forEach { region ->
+            assertTrue(
+                "Expected REHABILITATION charity for ${region.code}",
+                rehab.any { it.regionCode == region.code }
+            )
+        }
+
+        val expectedKeys = listOf(
+            "uk_respect_phoneline", "uk_stop_it_now", "uk_safer_living_foundation",
+            "uk_circles_uk", "uk_hampton_trust", "uk_make_a_change", "wales_make_a_change",
+            "uk_nacro", "uk_unlock", "uk_prisoners_families", "uk_forward_trust",
+            "uk_st_giles", "scot_sacro", "scot_apex_scotland", "ni_niacro",
+            "uk_why_me", "uk_coram_leap", "uk_catch22", "uk_switchback", "uk_key4life"
+        )
+        expectedKeys.forEach { key ->
+            val entity = seeded.firstOrNull { it.seedKey == key }
+            assertNotNull("Missing seedKey $key", entity)
+            val steps = HelplineContactProcessCatalog.resolveSteps(entity!!)
+            assertEquals(4, steps.size)
+            assertTrue("Expected officer tip on step 4 for $key", steps[3].isOfficerTip)
+        }
+
+        val respect = seeded.first { it.seedKey == "uk_respect_phoneline" }
+        val respectStatus = CharityAvailabilityEvaluator.evaluate(respect.availability, isoDay = 3, minuteOfDay = 11 * 60)
+        assertTrue(SceneTriageFilter.REHABILITATION.matches(respect, respectStatus))
+        assertTrue(SceneTriageFilter.DOMESTIC_SAFE.matches(respect, respectStatus))
     }
 }

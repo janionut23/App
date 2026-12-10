@@ -30,6 +30,7 @@ data class ImportCharityDraft(
     val availability: String = "Check charity website for hours",
     val whatToExpect: String = "",
     val languages: String = "English",
+    val contactSteps: String = "",
     val detectedPhoneOptions: List<String> = emptyList(),
     val selected: Boolean = true,
     val isDuplicate: Boolean = false
@@ -319,6 +320,7 @@ object CharityLinkImporter {
         }
         val whatToExpect = firstOf("whattoexpect", "what_to_expect", "what to expect", "expect", "guidance")
         val languages = firstOf("languages", "language").ifBlank { "English" }
+        val contactSteps = firstOf("contactsteps", "contact_steps", "contact steps", "contact_process", "contact process", "process", "steps")
 
         val resolvedName = name.ifBlank { org.ifBlank { "Imported Charity" } }
         val resolvedType = inferServiceType(
@@ -342,6 +344,7 @@ object CharityLinkImporter {
                 "Imported UK support charity. Confirm opening hours or referral criteria via ${website ?: "their helpline"}."
             },
             languages = languages,
+            contactSteps = contactSteps,
             detectedPhoneOptions = listOfNotNull(phone.takeIf { it.isNotBlank() })
         )
     }
@@ -543,6 +546,14 @@ object CharityLinkImporter {
 
         val text = "$rawCategory $contextText".lowercase()
         return when {
+            text.contains("veteran") || text.contains("armed forces") || text.contains("military") || text.contains("ssafa") || text.contains("legion") ->
+                ServiceType.VETERANS_FORCES
+            text.contains("lgbt") || text.contains("transgender") || text.contains("queer") || text.contains("gay") || text.contains("lesbian") ->
+                ServiceType.LGBTQ_SUPPORT
+            text.contains("women") || text.contains("woman") || text.contains("maternal") || text.contains("perinatal") || text.contains("postnatal") || text.contains("female") ->
+                ServiceType.WOMENS_SUPPORT
+            text.contains("men's") || text.contains("mens ") || text.contains("male ") || text.contains("prostate") || text.contains("testicular") ->
+                ServiceType.MENS_SUPPORT
             text.contains("domestic") || text.contains("abuse") || text.contains("refuge") || text.contains("rape") || text.contains("stalking") ->
                 ServiceType.DOMESTIC_ABUSE
             text.contains("child") || text.contains("youth") || text.contains("young") || text.contains("teen") || text.contains("nspcc") ->

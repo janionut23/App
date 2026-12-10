@@ -1,9 +1,14 @@
 package com.example
 
+import com.example.data.AvailabilityStatusKind
+import com.example.data.CharityAvailabilityEvaluator
 import com.example.data.CharityLinkImporter
+import com.example.data.HelplineContactProcessCatalog
+import com.example.data.HelplineEntity
 import com.example.data.HelplineRegion
 import com.example.data.HelplineSeedData
 import com.example.data.ImportSourceFormat
+import com.example.data.SceneTriageFilter
 import com.example.data.ServiceType
 import com.example.data.UkCounty
 import com.example.print.EscPosReceiptBuilder
@@ -32,8 +37,10 @@ class ExampleUnitTest {
         ServiceType.directoryFilterTypes
             .filter { it != ServiceType.PERSONAL }
             .forEach { category ->
-                assertTrue("Expected category ${category.name}", seeded.any { it.type == category })
+                val count = seeded.count { it.type == category }
+                assertTrue("Expected at least 4 helplines for ${category.name}, found $count", count >= 4)
             }
+        assertTrue("Expected expanded charity database (>= 85)", seeded.size >= 85)
 
         val forbidden = setOf("999", "112", "101", "111")
         seeded.forEach { helpline ->
@@ -167,5 +174,129 @@ class ExampleUnitTest {
         assertEquals("YOUTH", draft.smsKeyword)
         assertEquals("KENT", draft.countyCode)
         assertEquals("24/7", draft.availability)
+
+        assertEquals(
+            ServiceType.WOMENS_SUPPORT,
+            CharityLinkImporter.inferServiceType("", "Perinatal support for women")
+        )
+        assertEquals(
+            ServiceType.MENS_SUPPORT,
+            CharityLinkImporter.inferServiceType("", "Men's support and prostate helpline")
+        )
+        assertEquals(
+            ServiceType.VETERANS_FORCES,
+            CharityLinkImporter.inferServiceType("", "Armed forces veterans welfare")
+        )
+        assertEquals(
+            ServiceType.LGBTQ_SUPPORT,
+            CharityLinkImporter.inferServiceType("", "LGBTQ+ youth and family line")
+        )
+    }
+
+    @Test
+    fun contactProcess_resolvesFourStepsForEveryCharity() {
+        val seeded = HelplineSeedData.getAllSeededHelplines()
+        seeded.forEach { helpline ->
+            val steps = HelplineContactProcessCatalog.resolveSteps(helpline)
+            assertEquals("Expected 4 steps for ${helpline.name}", 4, steps.size)
+            steps.forEachIndexed { idx, step ->
+                assertEquals(idx + 1, step.number)
+                assertTrue("Blank title on ${helpline.name}", step.title.isNotBlank())
+                assertTrue("Blank description on ${helpline.name}", step.description.isNotBlank())
+                assertEquals(idx == 3, step.isOfficerTip)
+            }
+        }
+
+        val shout = seeded.first { it.seedKey == "uk_shout" }
+        val shoutSteps = HelplineContactProcessCatalog.resolveSteps(shout)
+        assertTrue(shoutSteps[0].title.contains("85258"))
+        assertTrue(shoutSteps[1].description.contains("automated", ignoreCase = true))
+
+        val ncdv = seeded.first { it.seedKey == "uk_ncdv" }
+        val ncdvSteps = HelplineContactProcessCatalog.resolveSteps(ncdv)
+        assertTrue(ncdvSteps[2].description.contains("FL401"))
+        assertTrue(ncdvSteps[3].description.contains("Police", ignoreCase = true))
+
+        val customHelpline = HelplineEntity(
+            name = "Custom Local Trust",
+            organization = "Custom Trust",
+            phoneNumber = "01234 567890",
+            regionCode = HelplineRegion.ENGLAND.code,
+            serviceType = ServiceType.HOUSING_DEBT.name,
+            summary = "Local housing charity",
+            whatToExpect = "Call Monday to Friday",
+            availability = "Mon-Fri",
+            contactSteps = "1. Dial Direct: Ring duty desk\n2. Triage: Confirm postcode"
+        )
+        val customSteps = HelplineContactProcessCatalog.resolveSteps(customHelpline)
+        assertEquals(4, customSteps.size)
+        assertEquals("Dial Direct", customSteps[0].title)
+        assertEquals("Ring duty desk", customSteps[0].description)
+        assertEquals("Triage", customSteps[1].title)
+        assertTrue(customSteps[3].isOfficerTip)
+    }
+
+    @Test
+    fun ukAvailabilityEvaluator_and_sceneFilters_workAccurately() {
+        val status247 = CharityAvailabilityEvaluator.evaluate("24/7 • Freephone", isoDay = 3, minuteOfDay = 3 * 60)
+        assertEquals(AvailabilityStatusKind.OPEN_24_7, status247.kind)
+        assertTrue(status247.isCurrentlyOpen)
+        assertTrue(status247.is24x7)
+
+        val calmOpen = CharityAvailabilityEvaluator.evaluate("Daily 5pm–Midnight • Free", isoDay = 2, minuteOfDay = 20 * 60)
+        assertEquals(AvailabilityStatusKind.OPEN_NOW, calmOpen.kind)
+        assertTrue(calmOpen.isCurrentlyOpen)
+
+        val calmClosed = CharityAvailabilityEvaluator.evaluate("Daily 5pm–Midnight • Free", isoDay = 2, minuteOfDay = 14 * 60)
+        assertEquals(AvailabilityStatusKind.CLOSED_NOW, calmClosed.kind)
+        assertFalse(calmClosed.isCurrentlyOpen)
+
+        val weekdayOpen = CharityAvailabilityEvaluator.evaluate("Mon–Fri 9am–5pm", isoDay = 3, minuteOfDay = 11 * 60)
+        assertTrue(weekdayOpen.isCurrentlyOpen)
+        val weekdayClosed = CharityAvailabilityEvaluator.evaluate("Mon–Fri 9am–5pm", isoDay = 6, minuteOfDay = 11 * 60)
+        assertFalse(weekdayClosed.isCurrentlyOpen)
+
+        val breathingTueNight = CharityAvailabilityEvaluator.evaluate("Mon–Thu 6pm–2am, Fri 6pm–Mon 6am", isoDay = 2, minuteOfDay = 1 * 60)
+        assertTrue(breathingTueNight.isCurrentlyOpen)
+        val breathingSun = CharityAvailabilityEvaluator.evaluate("Mon–Thu 6pm–2am, Fri 6pm–Mon 6am", isoDay = 7, minuteOfDay = 15 * 60)
+        assertTrue(breathingSun.isCurrentlyOpen)
+        val breathingWedNoon = CharityAvailabilityEvaluator.evaluate("Mon–Thu 6pm–2am, Fri 6pm–Mon 6am", isoDay = 3, minuteOfDay = 12 * 60)
+        assertFalse(breathingWedNoon.isCurrentlyOpen)
+
+        val youngMindsDay = CharityAvailabilityEvaluator.evaluate("Parents: Mon–Fri 9:30am–4pm • Youth SMS: 24/7", isoDay = 4, minuteOfDay = 10 * 60)
+        assertTrue(youngMindsDay.isCurrentlyOpen)
+        assertTrue(youngMindsDay.badgeText.contains("Open Now"))
+
+        val seeded = HelplineSeedData.getAllSeededHelplines()
+        val evaluated = seeded.associateWith { CharityAvailabilityEvaluator.evaluate(it.availability, isoDay = 3, minuteOfDay = 14 * 60) }
+        evaluated.values.forEach { st ->
+            assertTrue("Expected non-blank badgeText", st.badgeText.isNotBlank())
+        }
+
+        SceneTriageFilter.entries.forEach { scene ->
+            val matchCount = seeded.count { helpline ->
+                scene.matches(helpline, evaluated.getValue(helpline))
+            }
+            assertTrue("Expected matches for scene ${scene.name}", matchCount > 0)
+        }
+    }
+
+    @Test
+    fun handoffPack_shareTextAndEscPosBytes_encodeAllItems() {
+        val pack = HelplineSeedData.getAllSeededHelplines().take(3)
+        val shareText = EscPosReceiptBuilder.buildPackShareText(pack)
+        assertTrue(shareText.contains("PocketBeacon"))
+        pack.forEach { item ->
+            assertTrue(shareText.contains(item.name))
+            assertTrue(shareText.contains(item.phoneNumber))
+        }
+
+        val packBytes = EscPosReceiptBuilder.buildPackReceiptBytes(pack)
+        val ascii = packBytes.toString(Charsets.US_ASCII)
+        assertTrue(ascii.contains("PocketBeacon Pack"))
+        assertTrue(ascii.contains("3 Support Contacts"))
+        pack.forEach { item ->
+            assertTrue(ascii.contains(item.phoneNumber))
+        }
     }
 }

@@ -144,6 +144,79 @@ object EscPosReceiptBuilder {
         return out.toByteArray()
     }
 
+    fun buildPackReceiptBytes(helplines: List<HelplineEntity>): ByteArray {
+        val out = ByteArrayOutputStream()
+        fun writeBytes(bytes: ByteArray) = out.write(bytes)
+        fun writeLine(text: String = "") {
+            val wrapped = wrapText(sanitizeAscii(text), LINE_WIDTH)
+            wrapped.forEach { line ->
+                out.write(line.toByteArray(Charsets.US_ASCII))
+                out.write('\n'.code)
+            }
+        }
+
+        writeBytes(ESC_INIT)
+        writeBytes(ALIGN_CENTER)
+        writeBytes(BOLD_ON)
+        writeBytes(TEXT_DOUBLE_H)
+        writeLine("PocketBeacon Pack")
+        writeBytes(TEXT_NORMAL)
+        writeBytes(BOLD_OFF)
+        writeLine("${helplines.size} Support Contacts")
+        writeLine("=".repeat(LINE_WIDTH))
+
+        writeBytes(ALIGN_LEFT)
+        helplines.forEachIndexed { idx, helpline ->
+            writeBytes(BOLD_ON)
+            writeLine("${idx + 1}. ${helpline.name}")
+            writeLine("TEL: ${helpline.phoneNumber}")
+            writeBytes(BOLD_OFF)
+            if (!helpline.smsNumber.isNullOrBlank()) {
+                val smsLine = if (!helpline.smsKeyword.isNullOrBlank()) {
+                    "SMS: Text ${helpline.smsKeyword} to ${helpline.smsNumber}"
+                } else {
+                    "SMS: ${helpline.smsNumber}"
+                }
+                writeLine(smsLine)
+            }
+            writeLine("HOURS: ${helpline.availability}")
+            helpline.websiteUrl?.trim()?.takeIf { it.isNotBlank() }?.let { url ->
+                writeLine("WEB: $url")
+            }
+            writeLine("-".repeat(LINE_WIDTH))
+        }
+
+        writeBytes(ALIGN_CENTER)
+        writeBytes(BOLD_ON)
+        writeLine("PocketBeacon")
+        writeBytes(BOLD_OFF)
+        writeLine("UK Support Reference")
+        writeBytes(FEED_LINES_4)
+        writeBytes(PARTIAL_CUT)
+        return out.toByteArray()
+    }
+
+    fun buildPackShareText(helplines: List<HelplineEntity>): String = buildString {
+        appendLine("PocketBeacon • UK Support Contacts (${helplines.size})")
+        appendLine()
+        helplines.forEachIndexed { index, helpline ->
+            appendLine("${index + 1}. ${helpline.name}")
+            appendLine("   Call: ${helpline.phoneNumber}")
+            if (!helpline.smsNumber.isNullOrBlank()) {
+                if (!helpline.smsKeyword.isNullOrBlank()) {
+                    appendLine("   Text: ${helpline.smsKeyword} to ${helpline.smsNumber}")
+                } else {
+                    appendLine("   SMS: ${helpline.smsNumber}")
+                }
+            }
+            appendLine("   Hours: ${helpline.availability}")
+            helpline.websiteUrl?.trim()?.takeIf { it.isNotBlank() }?.let { url ->
+                appendLine("   Web: $url")
+            }
+            if (index != helplines.lastIndex) appendLine()
+        }
+    }.trim()
+
     fun encodeBitMatrixToEscPosRaster(matrix: BitMatrix): ByteArray {
         val rawW = matrix.width
         val rawH = matrix.height
@@ -366,6 +439,22 @@ object ReceiptPrinterHelper {
         printManager.print(jobName, adapter, PrintAttributes.Builder().build())
         return true
     }
+
+    fun printPackViaAndroidPrintManager(
+        context: Context,
+        helplines: List<HelplineEntity>
+    ): Boolean {
+        if (helplines.isEmpty()) return false
+        val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+            ?: return false
+        val jobName = "PocketBeacon - Handoff Pack (${helplines.size})"
+        val adapter = HandoffPackPrintAdapter(
+            context = context,
+            helplines = helplines
+        )
+        printManager.print(jobName, adapter, PrintAttributes.Builder().build())
+        return true
+    }
 }
 
 private class SupportSlipPrintAdapter(
@@ -562,6 +651,160 @@ private class SupportSlipPrintAdapter(
     }
 
     private fun drawWrappedText(
+        canvas: android.graphics.Canvas,
+        text: String,
+        x: Float,
+        startY: Float,
+        maxWidth: Float,
+        paint: Paint,
+        lineHeight: Float
+    ): Float {
+        var y = startY
+        var remaining = text.trim()
+        while (remaining.isNotEmpty()) {
+            val count = paint.breakText(remaining, true, maxWidth, null).coerceAtLeast(1)
+            val line = remaining.substring(0, count).trimEnd()
+            canvas.drawText(line, x, y, paint)
+            remaining = remaining.substring(count).trimStart()
+            if (remaining.isNotEmpty()) {
+                y += lineHeight
+            }
+        }
+        return y + lineHeight * 0.45f
+    }
+}
+
+private class HandoffPackPrintAdapter(
+    private val context: Context,
+    private val helplines: List<HelplineEntity>
+) : PrintDocumentAdapter() {
+    private var printAttributes: PrintAttributes? = null
+
+    override fun onLayout(
+        oldAttributes: PrintAttributes?,
+        newAttributes: PrintAttributes,
+        cancellationSignal: CancellationSignal?,
+        callback: LayoutResultCallback,
+        extras: Bundle?
+    ) {
+        if (cancellationSignal?.isCanceled == true) {
+            callback.onLayoutCancelled()
+            return
+        }
+        printAttributes = newAttributes
+        val info = PrintDocumentInfo.Builder("pocketbeacon_handoff_pack.pdf")
+            .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+            .setPageCount(1)
+            .build()
+        callback.onLayoutFinished(info, true)
+    }
+
+    override fun onWrite(
+        pages: Array<out PageRange>?,
+        destination: ParcelFileDescriptor,
+        cancellationSignal: CancellationSignal?,
+        callback: WriteResultCallback
+    ) {
+        val attrs = printAttributes ?: PrintAttributes.Builder().build()
+        val pdfDocument = PrintedPdfDocument(context, attrs)
+        try {
+            if (cancellationSignal?.isCanceled == true) {
+                callback.onWriteCancelled()
+                return
+            }
+            val page = pdfDocument.startPage(0)
+            drawPackPage(page.canvas, page.info.pageWidth.toFloat(), page.info.pageHeight.toFloat())
+            pdfDocument.finishPage(page)
+
+            FileOutputStream(destination.fileDescriptor).use { out ->
+                pdfDocument.writeTo(out)
+            }
+            callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+        } catch (e: Exception) {
+            callback.onWriteFailed(e.message)
+        } finally {
+            pdfDocument.close()
+        }
+    }
+
+    private fun drawPackPage(canvas: android.graphics.Canvas, pageW: Float, pageH: Float) {
+        val margin = 36f
+        val contentW = (pageW - margin * 2).coerceAtLeast(180f)
+        var y = margin
+
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#14253F")
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(RectF(margin, y, margin + contentW, y + 48f), 8f, 8f, headerPaint)
+        val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 18f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        canvas.drawText(
+            "PocketBeacon • UK Support Pack (${helplines.size})",
+            margin + 16f,
+            y + 30f,
+            brandPaint
+        )
+        y += 66f
+
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            textSize = 15f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val phonePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#0F766E")
+            textSize = 15f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        }
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.DKGRAY
+            textSize = 11.5f
+        }
+        val dividerPaint = Paint().apply {
+            color = Color.LTGRAY
+            strokeWidth = 1f
+        }
+
+        helplines.forEachIndexed { idx, helpline ->
+            if (y > pageH - 80f) return@forEachIndexed
+            y = drawPackText(canvas, "${idx + 1}. ${helpline.name} (${helpline.type.label})", margin, y, contentW, titlePaint, 18f)
+            canvas.drawText("Call: ${helpline.phoneNumber}", margin + 10f, y, phonePaint)
+            y += 17f
+            if (!helpline.smsNumber.isNullOrBlank()) {
+                val sms = if (!helpline.smsKeyword.isNullOrBlank()) {
+                    "SMS: Text ${helpline.smsKeyword} to ${helpline.smsNumber}"
+                } else {
+                    "SMS: ${helpline.smsNumber}"
+                }
+                y = drawPackText(canvas, sms, margin + 10f, y, contentW - 10f, bodyPaint, 15f)
+            }
+            y = drawPackText(canvas, "Hours: ${helpline.availability}", margin + 10f, y, contentW - 10f, bodyPaint, 15f)
+            helpline.websiteUrl?.trim()?.takeIf { it.isNotBlank() }?.let { url ->
+                y = drawPackText(canvas, "Web: $url", margin + 10f, y, contentW - 10f, bodyPaint, 15f)
+            }
+            y += 4f
+            canvas.drawLine(margin, y, margin + contentW, y, dividerPaint)
+            y += 14f
+        }
+
+        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.GRAY
+            textSize = 10.5f
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(
+            "PocketBeacon • UK Support Reference (Free & Confidential Options)",
+            margin + contentW / 2f,
+            (pageH - 24f).coerceAtLeast(y + 12f),
+            footerPaint
+        )
+    }
+
+    private fun drawPackText(
         canvas: android.graphics.Canvas,
         text: String,
         x: Float,

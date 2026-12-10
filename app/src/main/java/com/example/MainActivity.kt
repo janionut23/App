@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAddCheck
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Info
@@ -24,6 +25,8 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocalPhone
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -60,9 +63,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.data.HelplineEntity
 import com.example.ui.BeaconViewModel
 import com.example.ui.components.CountyPickerSheet
 import com.example.ui.components.EditImportedCharityDialog
+import com.example.ui.components.HandoffPackSheet
 import com.example.ui.components.HelplineDetailSheet
 import com.example.ui.components.ImportCharityLinkDialog
 import com.example.ui.components.PersonalContactDialog
@@ -176,6 +181,18 @@ fun BeaconLineApp(
         }
     }
 
+    fun handleToggleHandoffPack(helpline: HelplineEntity) {
+        val result = viewModel.toggleHandoffPackItem(helpline)
+        scope.launch {
+            val message = when (result) {
+                true -> "Added ${helpline.name} to Handoff Pack"
+                false -> "Removed ${helpline.name} from Handoff Pack"
+                null -> "Handoff Pack full (max ${BeaconViewModel.MAX_HANDOFF_PACK_SIZE} charities)"
+            }
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavRail = maxWidth >= 700.dp
 
@@ -204,6 +221,26 @@ fun BeaconLineApp(
                         }
                     },
                     actions = {
+                        if (state.handoffPackItems.isNotEmpty()) {
+                            IconButton(
+                                onClick = { viewModel.openHandoffPackSheet() },
+                                modifier = Modifier.testTag("header_handoff_pack_button")
+                            ) {
+                                BadgedBox(
+                                    badge = {
+                                        Badge {
+                                            Text("${state.handoffPackItems.size}")
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.PlaylistAddCheck,
+                                        contentDescription = "Open Multi-Charity Handoff Pack",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
                         val isOnDirectory = currentDestination?.hierarchy?.any { it.route == Routes.DIRECTORY } == true
                         if (isOnDirectory) {
                             IconButton(
@@ -317,6 +354,8 @@ fun BeaconLineApp(
                             onClearCounty = { viewModel.selectCounty(null) },
                             onToggleLocalCountyOnly = { viewModel.setLocalCountyOnly(it) },
                             onSelectServiceType = { type -> viewModel.selectServiceType(type) },
+                            onToggleOpenNow = { viewModel.toggleOpenNowOnly() },
+                            onSelectSceneFilter = { scene -> viewModel.selectSceneFilter(scene) },
                             onSearchQueryChange = { query -> viewModel.updateSearchQuery(query) },
                             onOpenDetail = { helpline -> viewModel.openDetail(helpline) },
                             onCall = { helpline -> triggerDial(helpline.name, helpline.phoneNumber) },
@@ -325,7 +364,10 @@ fun BeaconLineApp(
                                     triggerSms(helpline.name, sms, helpline.smsKeyword)
                                 }
                             },
-                            onToggleFavorite = { helpline -> viewModel.toggleFavorite(helpline) }
+                            onToggleFavorite = { helpline -> viewModel.toggleFavorite(helpline) },
+                            onToggleHandoffPack = { helpline -> handleToggleHandoffPack(helpline) },
+                            onOpenHandoffPack = { viewModel.openHandoffPackSheet() },
+                            onResetAllFilters = { viewModel.resetAllDirectoryFilters() }
                         )
                     }
 
@@ -361,7 +403,8 @@ fun BeaconLineApp(
                                     triggerSms(helpline.name, sms, helpline.smsKeyword)
                                 }
                             },
-                            onToggleFavorite = { helpline -> viewModel.toggleFavorite(helpline) }
+                            onToggleFavorite = { helpline -> viewModel.toggleFavorite(helpline) },
+                            onToggleHandoffPack = { helpline -> handleToggleHandoffPack(helpline) }
                         )
                     }
 
@@ -442,7 +485,26 @@ fun BeaconLineApp(
                     }
                 }
                 else -> null
-            }
+            },
+            openStatus = state.openStatuses[detail.id],
+            isInPack = detail.id in state.handoffPackIds,
+            onTogglePack = { handleToggleHandoffPack(detail) }
+        )
+    }
+
+    // Multi-Charity Handoff Pack Sheet
+    if (state.showHandoffPackSheet && state.handoffPackItems.isNotEmpty()) {
+        HandoffPackSheet(
+            items = state.handoffPackItems,
+            openStatuses = state.openStatuses,
+            onRemoveItem = { id -> viewModel.removeFromHandoffPack(id) },
+            onClearPack = {
+                viewModel.clearHandoffPack()
+                scope.launch {
+                    snackbarHostState.showSnackbar("Cleared Handoff Pack")
+                }
+            },
+            onDismiss = { viewModel.closeHandoffPackSheet() }
         )
     }
 
@@ -453,7 +515,7 @@ fun BeaconLineApp(
             defaultRegion = state.activeRegion,
             defaultCounty = state.activeCounty,
             onDismiss = { viewModel.closePersonalContactDialog() },
-            onSave = { name, org, phone, regionCode, countyCode, serviceType, notes ->
+            onSave = { name, org, phone, regionCode, countyCode, serviceType, notes, contactSteps ->
                 val isEdit = state.editingPersonalContact != null
                 viewModel.savePersonalContact(
                     name = name,
@@ -462,7 +524,8 @@ fun BeaconLineApp(
                     regionCode = regionCode,
                     countyCode = countyCode,
                     serviceType = serviceType,
-                    notes = notes
+                    notes = notes,
+                    contactSteps = contactSteps
                 )
                 scope.launch {
                     snackbarHostState.showSnackbar(

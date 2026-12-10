@@ -24,7 +24,8 @@ data class HelplineEntity(
     val isPrimaryEmergency: Boolean = false,
     val isFavorite: Boolean = false,
     val isUserCreated: Boolean = false,
-    val notes: String = ""
+    val notes: String = "",
+    val contactSteps: String = ""
 ) {
     val region: HelplineRegion
         get() = HelplineRegion.fromCode(regionCode)

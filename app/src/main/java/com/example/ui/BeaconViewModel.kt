@@ -3,6 +3,7 @@ package com.example.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.CharityAvailabilityEvaluator
 import com.example.data.CharityLinkImporter
 import com.example.data.HelplineDatabase
 import com.example.data.HelplineEntity
@@ -10,13 +11,17 @@ import com.example.data.HelplineRegion
 import com.example.data.HelplineRepository
 import com.example.data.ImportCharityDraft
 import com.example.data.ImportSourceFormat
+import com.example.data.OpenStatusState
 import com.example.data.RegionPreferencesRepository
+import com.example.data.SceneTriageFilter
 import com.example.data.ServiceType
 import com.example.data.UkCounty
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -51,7 +56,14 @@ data class BeaconUiState(
     val showCountyPickerSheet: Boolean = false,
     val showImportLinkDialog: Boolean = false,
     val importLinkStep: ImportLinkStep = ImportLinkStep.Idle,
-    val editingImportedCharity: HelplineEntity? = null
+    val editingImportedCharity: HelplineEntity? = null,
+    val openNowOnly: Boolean = false,
+    val selectedSceneFilter: SceneTriageFilter? = null,
+    val openStatuses: Map<Long, OpenStatusState> = emptyMap(),
+    val openNowCount: Int = 0,
+    val handoffPackIds: List<Long> = emptyList(),
+    val handoffPackItems: List<HelplineEntity> = emptyList(),
+    val showHandoffPackSheet: Boolean = false
 )
 
 private data class FilterParams(
@@ -60,7 +72,10 @@ private data class FilterParams(
     val showAllRegions: Boolean,
     val localCountyOnly: Boolean,
     val selectedServiceType: ServiceType?,
-    val searchQuery: String
+    val searchQuery: String,
+    val openNowOnly: Boolean,
+    val selectedSceneFilter: SceneTriageFilter?,
+    val clockTick: Long
 )
 
 private data class CoreDialogState(
@@ -77,7 +92,9 @@ private data class DialogParams(
     val showCountyPicker: Boolean,
     val showImportDialog: Boolean,
     val importStep: ImportLinkStep,
-    val editingImported: HelplineEntity?
+    val editingImported: HelplineEntity?,
+    val handoffPackIds: List<Long>,
+    val showHandoffPackSheet: Boolean
 )
 
 class BeaconViewModel(application: Application) : AndroidViewModel(application) {
@@ -89,6 +106,8 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
     private val localCountyOnly = MutableStateFlow(false)
     private val selectedServiceType = MutableStateFlow<ServiceType?>(null)
     private val searchQuery = MutableStateFlow("")
+    private val openNowOnly = MutableStateFlow(false)
+    private val selectedSceneFilter = MutableStateFlow<SceneTriageFilter?>(null)
     private val selectedDetailId = MutableStateFlow<Long?>(null)
     private val showPersonalDialog = MutableStateFlow(false)
     private val editingContact = MutableStateFlow<HelplineEntity?>(null)
@@ -96,7 +115,15 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
     private val showImportDialog = MutableStateFlow(false)
     private val importStep = MutableStateFlow<ImportLinkStep>(ImportLinkStep.Idle)
     private val editingImported = MutableStateFlow<HelplineEntity?>(null)
+    private val handoffPackIds = MutableStateFlow<List<Long>>(emptyList())
+    private val showHandoffPackSheet = MutableStateFlow(false)
     private val isSeeded = MutableStateFlow(false)
+    private val minuteTicker = flow {
+        while (true) {
+            emit(System.currentTimeMillis() / 60_000L)
+            delay(60_000L)
+        }
+    }
 
     init {
         viewModelScope.launch {
@@ -114,18 +141,30 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
         Triple(regionCode, countyCode, allRegions to localOnly)
     }
 
+    private val triageFilterFlow = combine(
+        openNowOnly,
+        selectedSceneFilter,
+        minuteTicker
+    ) { openNow, scene, tick ->
+        Triple(openNow, scene, tick)
+    }
+
     private val filterFlow = combine(
         areaFilterFlow,
         selectedServiceType,
-        searchQuery
-    ) { area, serviceType, query ->
+        searchQuery,
+        triageFilterFlow
+    ) { area, serviceType, query, triage ->
         FilterParams(
             activeRegionCode = area.first,
             activeCountyCode = area.second,
             showAllRegions = area.third.first,
             localCountyOnly = area.third.second,
             selectedServiceType = serviceType,
-            searchQuery = query
+            searchQuery = query,
+            openNowOnly = triage.first,
+            selectedSceneFilter = triage.second,
+            clockTick = triage.third
         )
     }
 
@@ -141,23 +180,32 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
     private val importDialogFlow = combine(
         showImportDialog,
         importStep,
-        editingImported
-    ) { showImport, step, editImported ->
-        Triple(showImport, step, editImported)
+        editingImported,
+        handoffPackIds,
+        showHandoffPackSheet
+    ) { showImport, step, editImported, packIds, showPack ->
+        DialogParams(
+            selectedDetailId = null,
+            showPersonalDialog = false,
+            editingContact = null,
+            showCountyPicker = false,
+            showImportDialog = showImport,
+            importStep = step,
+            editingImported = editImported,
+            handoffPackIds = packIds,
+            showHandoffPackSheet = showPack
+        )
     }
 
     private val dialogFlow = combine(
         coreDialogFlow,
         importDialogFlow
-    ) { core, importState ->
-        DialogParams(
+    ) { core, packImport ->
+        packImport.copy(
             selectedDetailId = core.selectedDetailId,
             showPersonalDialog = core.showPersonalDialog,
             editingContact = core.editingContact,
-            showCountyPicker = core.showCountyPicker,
-            showImportDialog = importState.first,
-            importStep = importState.second,
-            editingImported = importState.third
+            showCountyPicker = core.showCountyPicker
         )
     }
 
@@ -171,6 +219,11 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
         val activeRegion = HelplineRegion.fromCode(filter.activeRegionCode)
         val activeCounty = UkCounty.fromCode(filter.activeCountyCode)
         val query = filter.searchQuery.trim().lowercase()
+
+        val ukCalendar = CharityAvailabilityEvaluator.currentUkCalendar()
+        val openStatuses = allItems.associate { item ->
+            item.id to CharityAvailabilityEvaluator.evaluate(item.availability, ukCalendar)
+        }
 
         val regionScoped = when {
             activeCounty != null && !filter.showAllRegions -> {
@@ -196,11 +249,20 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
-        val serviceCounts = ServiceType.directoryFilterTypes.associateWith { type ->
-            regionScoped.count { it.type == type }
+        val openNowCount = regionScoped.count { openStatuses[it.id]?.isCurrentlyOpen == true }
+
+        val triageScoped = regionScoped.filter { item ->
+            val status = openStatuses[item.id] ?: CharityAvailabilityEvaluator.evaluate(item.availability, ukCalendar)
+            val passesOpenNow = !filter.openNowOnly || status.isCurrentlyOpen
+            val passesScene = filter.selectedSceneFilter == null || filter.selectedSceneFilter.matches(item, status)
+            passesOpenNow && passesScene
         }
 
-        val filtered = regionScoped
+        val serviceCounts = ServiceType.directoryFilterTypes.associateWith { type ->
+            triageScoped.count { it.type == type }
+        }
+
+        val filtered = triageScoped
             .filter { item ->
                 filter.selectedServiceType == null || item.type == filter.selectedServiceType
             }
@@ -237,6 +299,9 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
             allItems.firstOrNull { it.id == id }
         }
 
+        val itemsById = allItems.associateBy { it.id }
+        val packItems = dialog.handoffPackIds.mapNotNull { itemsById[it] }
+
         BeaconUiState(
             isLoading = !seeded && allItems.isEmpty(),
             activeRegion = activeRegion,
@@ -257,7 +322,14 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
             showCountyPickerSheet = dialog.showCountyPicker,
             showImportLinkDialog = dialog.showImportDialog,
             importLinkStep = dialog.importStep,
-            editingImportedCharity = dialog.editingImported
+            editingImportedCharity = dialog.editingImported,
+            openNowOnly = filter.openNowOnly,
+            selectedSceneFilter = filter.selectedSceneFilter,
+            openStatuses = openStatuses,
+            openNowCount = openNowCount,
+            handoffPackIds = packItems.map { it.id },
+            handoffPackItems = packItems,
+            showHandoffPackSheet = dialog.showHandoffPackSheet
         )
     }.stateIn(
         scope = viewModelScope,
@@ -321,6 +393,57 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
         selectedServiceType.value = serviceType
     }
 
+    fun toggleOpenNowOnly() {
+        openNowOnly.value = !openNowOnly.value
+    }
+
+    fun selectSceneFilter(filter: SceneTriageFilter?) {
+        selectedSceneFilter.value = if (selectedSceneFilter.value == filter) null else filter
+    }
+
+    fun resetAllDirectoryFilters() {
+        searchQuery.value = ""
+        selectedServiceType.value = null
+        openNowOnly.value = false
+        selectedSceneFilter.value = null
+        setShowAllRegions(true)
+    }
+
+    /** Returns true if added, false if removed or cap reached (returns null if cap reached). */
+    fun toggleHandoffPackItem(helpline: HelplineEntity): Boolean? {
+        val current = handoffPackIds.value
+        return if (helpline.id in current) {
+            handoffPackIds.value = current - helpline.id
+            false
+        } else if (current.size >= MAX_HANDOFF_PACK_SIZE) {
+            null
+        } else {
+            handoffPackIds.value = current + helpline.id
+            true
+        }
+    }
+
+    fun removeFromHandoffPack(id: Long) {
+        handoffPackIds.value = handoffPackIds.value - id
+    }
+
+    fun clearHandoffPack() {
+        handoffPackIds.value = emptyList()
+        showHandoffPackSheet.value = false
+    }
+
+    fun openHandoffPackSheet() {
+        showHandoffPackSheet.value = true
+    }
+
+    fun closeHandoffPackSheet() {
+        showHandoffPackSheet.value = false
+    }
+
+    companion object {
+        const val MAX_HANDOFF_PACK_SIZE = 6
+    }
+
     fun updateSearchQuery(query: String) {
         searchQuery.value = query
     }
@@ -361,7 +484,8 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
         regionCode: String,
         countyCode: String?,
         serviceType: ServiceType,
-        notes: String
+        notes: String,
+        contactSteps: String = ""
     ) {
         viewModelScope.launch {
             repository.savePersonalContact(
@@ -372,7 +496,8 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
                 regionCode = regionCode,
                 countyCode = countyCode,
                 serviceType = serviceType,
-                notes = notes
+                notes = notes,
+                contactSteps = contactSteps
             )
             showPersonalDialog.value = false
             editingContact.value = null

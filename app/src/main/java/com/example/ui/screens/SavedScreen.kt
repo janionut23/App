@@ -55,6 +55,7 @@ fun SavedScreen(
     onCall: (HelplineEntity) -> Unit,
     onSms: (HelplineEntity) -> Unit,
     onToggleFavorite: (HelplineEntity) -> Unit,
+    onToggleHandoffPack: (HelplineEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val personalContacts = state.savedHelplines.filter { it.isUserCreated }
@@ -180,6 +181,9 @@ fun SavedScreen(
                             onCallClick = { onCall(contact) },
                             onSmsClick = null,
                             onToggleFavorite = { onToggleFavorite(contact) },
+                            openStatus = state.openStatuses[contact.id],
+                            isInPack = contact.id in state.handoffPackIds,
+                            onTogglePack = { onToggleHandoffPack(contact) },
                             modifier = Modifier.animateItem()
                         )
                     }
@@ -205,6 +209,9 @@ fun SavedScreen(
                                 null
                             },
                             onToggleFavorite = { onToggleFavorite(helpline) },
+                            openStatus = state.openStatuses[helpline.id],
+                            isInPack = helpline.id in state.handoffPackIds,
+                            onTogglePack = { onToggleHandoffPack(helpline) },
                             modifier = Modifier.animateItem()
                         )
                     }

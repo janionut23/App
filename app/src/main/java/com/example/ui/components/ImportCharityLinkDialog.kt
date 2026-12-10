@@ -586,7 +586,8 @@ fun EditImportedCharityDialog(
                 summary = helpline.summary,
                 availability = helpline.availability,
                 whatToExpect = helpline.whatToExpect,
-                languages = helpline.languages
+                languages = helpline.languages,
+                contactSteps = helpline.contactSteps
             )
         )
     }
@@ -904,6 +905,19 @@ private fun CharityDraftEditorForm(
             minLines = 2,
             maxLines = 4,
             modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        OutlinedTextField(
+            value = draft.contactSteps,
+            onValueChange = { onChange(draft.copy(contactSteps = it)) },
+            label = { Text("Contact Process (Optional, 1 step per line)") },
+            placeholder = { Text("Leave blank to auto-generate 4 caller & officer steps") },
+            minLines = 2,
+            maxLines = 4,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("import_draft_contact_steps_input"),
             shape = RoundedCornerShape(12.dp)
         )
     }

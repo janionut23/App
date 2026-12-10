@@ -43,4 +43,7 @@
     <string name="action_import_link">Import Link</string>
     <string name="cd_import_link">Import charities from a link</string>
     <string name="import_dialog_title">Import Charities via Link</string>
+    <string name="contact_process_title">Contact Process (4 Steps)</string>
+    <string name="contact_process_subtitle">Caller &amp; Officer Guide</string>
+    <string name="contact_process_officer_badge">OFFICER TIP</string>
 </resources>

@@ -58,7 +58,8 @@ class HelplineRepository(
         regionCode: String,
         countyCode: String?,
         serviceType: ServiceType,
-        notes: String
+        notes: String,
+        contactSteps: String = ""
     ) {
         val county = UkCounty.fromCode(countyCode)
         val entity = HelplineEntity(
@@ -78,7 +79,8 @@ class HelplineRepository(
             isPrimaryEmergency = false,
             isFavorite = true,
             isUserCreated = true,
-            notes = notes.trim()
+            notes = notes.trim(),
+            contactSteps = contactSteps.trim()
         )
         if (existingId != null && existingId > 0L) {
             helplineDao.updateHelpline(entity)
@@ -118,7 +120,8 @@ class HelplineRepository(
                 isPrimaryEmergency = false,
                 isFavorite = false,
                 isUserCreated = false,
-                notes = "Imported via link"
+                notes = "Imported via link",
+                contactSteps = draft.contactSteps.trim()
             )
         }
         helplineDao.insertAll(entities)
@@ -141,7 +144,8 @@ class HelplineRepository(
             whatToExpect = draft.whatToExpect.trim().ifEmpty { existing.whatToExpect },
             availability = draft.availability.trim().ifEmpty { existing.availability },
             languages = draft.languages.trim().ifEmpty { existing.languages },
-            websiteUrl = draft.websiteUrl?.trim()?.takeIf { it.isNotEmpty() }
+            websiteUrl = draft.websiteUrl?.trim()?.takeIf { it.isNotEmpty() },
+            contactSteps = draft.contactSteps.trim()
         )
         helplineDao.updateHelpline(updated)
     }
@@ -151,6 +155,6 @@ class HelplineRepository(
     }
 
     companion object {
-        const val CURRENT_SEED_VERSION = 4
+        const val CURRENT_SEED_VERSION = 6
     }
 }

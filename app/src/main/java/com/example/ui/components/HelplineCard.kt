@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAddCheck
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Star
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.HelplineEntity
+import com.example.data.OpenStatusState
 import com.example.ui.theme.NumberFontFamily
 
 @Composable
@@ -54,6 +57,9 @@ fun HelplineCard(
     onCallClick: () -> Unit,
     onSmsClick: (() -> Unit)?,
     onToggleFavorite: () -> Unit,
+    openStatus: OpenStatusState? = null,
+    isInPack: Boolean = false,
+    onTogglePack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val style = serviceVisualStyle(helpline.type)
@@ -201,15 +207,29 @@ fun HelplineCard(
                     )
                 }
 
-                // Large tabular Phone Number
-                Text(
-                    text = helpline.phoneNumber,
-                    fontFamily = NumberFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp,
-                    lineHeight = 26.sp,
-                    color = style.accentColor
-                )
+                // Large tabular Phone Number + Live UK Open Status
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = helpline.phoneNumber,
+                        fontFamily = NumberFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 22.sp,
+                        lineHeight = 26.sp,
+                        color = style.accentColor,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (openStatus != null) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        OpenStatusPill(
+                            status = openStatus,
+                            modifier = Modifier.testTag("open_status_pill_${helpline.id}")
+                        )
+                    }
+                }
 
                 // Summary
                 Text(
@@ -270,6 +290,49 @@ fun HelplineCard(
                                 text = stringResource(R.string.action_text),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = style.accentColor
+                            )
+                        }
+                    }
+
+                    if (onTogglePack != null) {
+                        OutlinedButton(
+                            onClick = onTogglePack,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("pack_toggle_${helpline.id}"),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isInPack) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                }
+                            )
+                        ) {
+                            Icon(
+                                imageVector = if (isInPack) {
+                                    Icons.AutoMirrored.Rounded.PlaylistAddCheck
+                                } else {
+                                    Icons.AutoMirrored.Rounded.PlaylistAdd
+                                },
+                                contentDescription = if (isInPack) "Remove from handoff pack" else "Add to handoff pack",
+                                tint = if (isInPack) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (isInPack) "Packed" else "Pack",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (isInPack) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
                         }
                     }

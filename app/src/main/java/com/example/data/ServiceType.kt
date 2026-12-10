@@ -12,38 +12,58 @@ enum class ServiceType(
     ),
     SUICIDE_MENTAL(
         label = "Suicide & Mental Health",
-        description = "Samaritans, Shout, PAPYRUS, CALM, Mind & regional crisis teams",
+        description = "Samaritans, Shout, SANEline, Mind & regional crisis teams",
         urgencyOrder = 1
     ),
     DOMESTIC_ABUSE(
         label = "Domestic & Sexual Abuse",
-        description = "Refuge, county Women's Aid, Men's Advice, Galop & Rape Crisis",
+        description = "Rape Crisis, Respect, Karma Nirvana, stalking & exploitation",
         urgencyOrder = 2
     ),
-    CHILD_YOUTH(
-        label = "Children & Youth",
-        description = "Childline, NSPCC, The Mix, Runaway & youth support",
+    WOMENS_SUPPORT(
+        label = "Women's Support",
+        description = "Refuge, Women's Aid, Southall Black Sisters, Rights of Women & PANDAS",
         urgencyOrder = 3
+    ),
+    MENS_SUPPORT(
+        label = "Men's Support",
+        description = "CALM, Men's Advice Line, ManKind, Safeline, SurvivorsUK & male health",
+        urgencyOrder = 4
+    ),
+    CHILD_YOUTH(
+        label = "Kids & Youth",
+        description = "Childline, NSPCC, PAPYRUS, YoungMinds, Missing People & youth advocacy",
+        urgencyOrder = 5
+    ),
+    VETERANS_FORCES(
+        label = "Veterans & Armed Forces",
+        description = "Combat Stress, Veterans' Gateway, SSAFA, Royal British Legion & Help for Heroes",
+        urgencyOrder = 6
+    ),
+    LGBTQ_SUPPORT(
+        label = "LGBTQ+ Support",
+        description = "Switchboard LGBT+, Galop, LGBT Foundation & Mermaids",
+        urgencyOrder = 7
     ),
     MEDICAL_ADDICTION(
         label = "Medical, Addiction & Disability",
-        description = "FRANK, AA, NA, Beat, GamCare, Macmillan, Scope & RNIB",
-        urgencyOrder = 4
+        description = "FRANK, AA, NA, Drinkline, Beat, GamCare, Macmillan, Scope, RNIB, RNID & Mencap",
+        urgencyOrder = 8
     ),
     HOUSING_DEBT(
         label = "Housing, Debt & Food Crisis",
         description = "Shelter, StepChange, National Debtline, Foodbanks & Floodline",
-        urgencyOrder = 5
+        urgencyOrder = 9
     ),
     LEGAL_RIGHTS(
-        label = "Legal, Work, Crime & Hate",
-        description = "Citizens Advice, ACAS, Stop Hate UK, EASS & Victim Support",
-        urgencyOrder = 6
+        label = "Legal, Crime & Victims",
+        description = "Victim Support, Crimestoppers, NCDV, Citizens Advice, ACAS & Stop Hate UK",
+        urgencyOrder = 10
     ),
     OLDER_BEREAVEMENT(
         label = "Older People, Carers & Grief",
-        description = "Silver Line, Carers UK, Alzheimer's, Cruse & Marie Curie",
-        urgencyOrder = 7
+        description = "Age UK, Independent Age, Silver Line, Carers UK, Alzheimer's, Cruse & Marie Curie",
+        urgencyOrder = 11
     );
 
     companion object {
@@ -53,7 +73,11 @@ enum class ServiceType(
         val directoryFilterTypes: List<ServiceType> = listOf(
             SUICIDE_MENTAL,
             DOMESTIC_ABUSE,
+            WOMENS_SUPPORT,
+            MENS_SUPPORT,
             CHILD_YOUTH,
+            VETERANS_FORCES,
+            LGBTQ_SUPPORT,
             MEDICAL_ADDICTION,
             HOUSING_DEBT,
             LEGAL_RIGHTS,

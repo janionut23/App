@@ -22,14 +22,18 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAddCheck
 import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.OfflineBolt
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -41,6 +45,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,9 +65,11 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.HelplineEntity
 import com.example.data.HelplineRegion
+import com.example.data.SceneTriageFilter
 import com.example.data.ServiceType
 import com.example.data.UkCounty
 import com.example.ui.BeaconUiState
+import com.example.ui.components.CategoryBrowserSheet
 import com.example.ui.components.HelplineCard
 import com.example.ui.components.serviceVisualStyle
 
@@ -72,13 +82,20 @@ fun DirectoryScreen(
     onClearCounty: () -> Unit,
     onToggleLocalCountyOnly: (Boolean) -> Unit,
     onSelectServiceType: (ServiceType?) -> Unit,
+    onToggleOpenNow: () -> Unit,
+    onSelectSceneFilter: (SceneTriageFilter?) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onOpenDetail: (HelplineEntity) -> Unit,
     onCall: (HelplineEntity) -> Unit,
     onSms: (HelplineEntity) -> Unit,
     onToggleFavorite: (HelplineEntity) -> Unit,
+    onToggleHandoffPack: (HelplineEntity) -> Unit,
+    onOpenHandoffPack: () -> Unit,
+    onResetAllFilters: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showCategoryBrowser by remember { mutableStateOf(false) }
+
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
@@ -97,7 +114,12 @@ fun DirectoryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 840.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = if (state.handoffPackItems.isNotEmpty()) 88.dp else 16.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Hero Directory Banner
@@ -299,15 +321,98 @@ fun DirectoryScreen(
                 }
             }
 
-            // Service Type Filter Strip
-            item(key = "service_chips") {
+            // Live Open Now & Scene Triage Chips
+            item(key = "shift_scene_triage") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Issue / Service Type",
+                        text = "Shift Hours & Scene Triage",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 2.dp)
                     )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item(key = "open_now_chip") {
+                            FilterChip(
+                                selected = state.openNowOnly,
+                                onClick = onToggleOpenNow,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("open_now_filter_chip"),
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Schedule,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text("Open Now (${state.openNowCount})") },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedLeadingIconColor = MaterialTheme.colorScheme.primary
+                                )
+                            )
+                        }
+                        items(SceneTriageFilter.entries, key = { it.name }) { scene ->
+                            val selected = state.selectedSceneFilter == scene
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onSelectSceneFilter(scene) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("scene_chip_${scene.name}"),
+                                label = { Text(scene.label) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Service Type Filter Strip
+            item(key = "service_chips") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Support Categories",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 2.dp)
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable { showCategoryBrowser = true }
+                                .minimumInteractiveComponentSize()
+                                .testTag("open_category_browser_button"),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Category,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "Browse All",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                        }
+                    }
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -396,11 +501,7 @@ fun DirectoryScreen(
                     EmptyDirectoryCard(
                         hasLocalCountyOnly = state.localCountyOnly,
                         onIncludeNational = { onToggleLocalCountyOnly(false) },
-                        onResetFilters = {
-                            onSearchQueryChange("")
-                            onSelectServiceType(null)
-                            onSelectAllRegions()
-                        }
+                        onResetFilters = onResetAllFilters
                     )
                 }
             } else {
@@ -418,6 +519,9 @@ fun DirectoryScreen(
                             null
                         },
                         onToggleFavorite = { onToggleFavorite(helpline) },
+                        openStatus = state.openStatuses[helpline.id],
+                        isInPack = helpline.id in state.handoffPackIds,
+                        onTogglePack = { onToggleHandoffPack(helpline) },
                         modifier = Modifier.animateItem()
                     )
                 }
@@ -427,6 +531,41 @@ fun DirectoryScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
+
+        if (state.handoffPackItems.isNotEmpty()) {
+            ExtendedFloatingActionButton(
+                onClick = onOpenHandoffPack,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+                    .testTag("open_handoff_pack_fab"),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                icon = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.PlaylistAddCheck,
+                        contentDescription = null
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Handoff Pack (${state.handoffPackItems.size})",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            )
+        }
+    }
+
+    if (showCategoryBrowser) {
+        val totalScoped = state.serviceCounts.values.sum()
+        CategoryBrowserSheet(
+            selectedServiceType = state.selectedServiceType,
+            serviceCounts = state.serviceCounts,
+            totalScopedCount = totalScoped,
+            onSelectServiceType = onSelectServiceType,
+            onDismiss = { showCategoryBrowser = false }
+        )
     }
 }
 

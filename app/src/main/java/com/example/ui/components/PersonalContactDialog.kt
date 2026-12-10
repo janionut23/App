@@ -45,13 +45,15 @@ fun PersonalContactDialog(
         regionCode: String,
         countyCode: String?,
         serviceType: ServiceType,
-        notes: String
+        notes: String,
+        contactSteps: String
     ) -> Unit
 ) {
     var name by remember(initialContact) { mutableStateOf(initialContact?.name ?: "") }
     var org by remember(initialContact) { mutableStateOf(initialContact?.organization ?: "") }
     var phone by remember(initialContact) { mutableStateOf(initialContact?.phoneNumber ?: "") }
     var notes by remember(initialContact) { mutableStateOf(initialContact?.notes ?: "") }
+    var contactSteps by remember(initialContact) { mutableStateOf(initialContact?.contactSteps ?: "") }
     var selectedRegion by remember(initialContact, defaultRegion) {
         mutableStateOf(initialContact?.region ?: defaultRegion)
     }
@@ -198,16 +200,7 @@ fun PersonalContactDialog(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf(
-                            ServiceType.PERSONAL,
-                            ServiceType.SUICIDE_MENTAL,
-                            ServiceType.DOMESTIC_ABUSE,
-                            ServiceType.CHILD_YOUTH,
-                            ServiceType.MEDICAL_ADDICTION,
-                            ServiceType.HOUSING_DEBT,
-                            ServiceType.LEGAL_RIGHTS,
-                            ServiceType.OLDER_BEREAVEMENT
-                        ).forEach { type ->
+                        ServiceType.entries.forEach { type ->
                             FilterChip(
                                 selected = selectedType == type,
                                 onClick = { selectedType = type },
@@ -227,6 +220,19 @@ fun PersonalContactDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("personal_notes_input"),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                OutlinedTextField(
+                    value = contactSteps,
+                    onValueChange = { contactSteps = it },
+                    label = { Text("Contact Process Steps (Optional)") },
+                    placeholder = { Text("1 line per step (auto-filled if blank)") },
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("personal_contact_steps_input"),
                     shape = RoundedCornerShape(12.dp)
                 )
 
@@ -252,7 +258,8 @@ fun PersonalContactDialog(
                             selectedRegion.code,
                             selectedCounty?.code,
                             selectedType,
-                            notes
+                            notes,
+                            contactSteps
                         )
                     }
                 },

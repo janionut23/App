@@ -4,9 +4,12 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build-apk:
-    name: Build PocketBeacon Debug APK
+    name: Build PocketBeacon APK
     runs-on: ubuntu-latest
 
     steps:
@@ -36,9 +39,13 @@ jobs:
             keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Build Debug APK
+      - name: Run unit tests
         run: |
           chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --tests "com.example.ExampleUnitTest" --no-daemon
+
+      - name: Build Debug APK
+        run: |
           ./gradlew :app:assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/PocketBeacon.apk
 
@@ -47,4 +54,5 @@ jobs:
         with:
           name: PocketBeacon-debug-apk
           path: app/build/outputs/apk/debug/PocketBeacon.apk
+          retention-days: 30
           if-no-files-found: error

@@ -515,18 +515,6 @@ private fun AppUpdatesCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = if (state.hasUpdateToken) {
-                            "GitHub: ${state.updateRepoSlug} • Token saved"
-                        } else {
-                            "GitHub: ${state.updateRepoSlug}"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = NumberFontFamily,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
                         text = "Last checked: $lastCheckText • Auto-checks when online",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

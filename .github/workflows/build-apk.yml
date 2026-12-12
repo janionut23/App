@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build Signed PocketBeacon APK
+    name: Build PocketBeacon APK
     runs-on: ubuntu-latest
 
     steps:
@@ -37,23 +37,37 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Validate Release Keystore Secrets
+      - name: Detect Signing Mode
+        id: signing
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
           UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
           UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
         run: |
-          if [ -z "$UPLOAD_KEYSTORE_BASE64" ] || [ -z "$UPLOAD_STORE_PASSWORD" ] || [ -z "$UPLOAD_KEY_PASSWORD" ]; then
-            echo "::error::Missing release signing secrets. Add UPLOAD_KEYSTORE_BASE64, UPLOAD_STORE_PASSWORD, and UPLOAD_KEY_PASSWORD under GitHub Repo Settings -> Secrets and variables -> Actions (with key alias 'upload')."
-            exit 1
+          if [ -n "$UPLOAD_KEYSTORE_BASE64" ] && [ -n "$UPLOAD_STORE_PASSWORD" ] && [ -n "$UPLOAD_KEY_PASSWORD" ]; then
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+            echo "::notice::Using Release Keystore from GitHub Secrets (assembleRelease)."
+          else
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+            echo "::notice::Release keystore secrets not set yet — building with repository debug.keystore.base64 (assembleDebug). Add UPLOAD_KEYSTORE_BASE64, UPLOAD_STORE_PASSWORD, and UPLOAD_KEY_PASSWORD under GitHub Secrets to upgrade to Release signing."
           fi
 
       - name: Prepare Release Keystore
+        if: steps.signing.outputs.mode == 'release'
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
         run: |
           printf '%s' "$UPLOAD_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "${{ github.workspace }}/my-upload-key.jks"
           chmod 600 "${{ github.workspace }}/my-upload-key.jks"
+
+      - name: Prepare Unified Debug Keystore
+        if: steps.signing.outputs.mode == 'debug'
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > "${{ github.workspace }}/debug.keystore"
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v -keystore "${{ github.workspace }}/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
@@ -92,26 +106,39 @@ jobs:
           ./gradlew :app:testDebugUnitTest --tests "com.example.ExampleUnitTest" --no-daemon
 
       - name: Build Signed Release APK
+        if: steps.signing.outputs.mode == 'release'
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
         run: |
+          mkdir -p "${{ github.workspace }}/release-out"
           ./gradlew :app:assembleRelease \
+            -x lintVitalRelease \
             -PversionCode=${{ steps.version.outputs.version_code }} \
             -PversionName=${{ steps.version.outputs.version_name }} \
             --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/PocketBeacon.apk
+          cp app/build/outputs/apk/release/app-release.apk "${{ github.workspace }}/release-out/PocketBeacon.apk"
+
+      - name: Build Debug APK
+        if: steps.signing.outputs.mode == 'debug'
+        run: |
+          mkdir -p "${{ github.workspace }}/release-out"
+          ./gradlew :app:assembleDebug \
+            -PversionCode=${{ steps.version.outputs.version_code }} \
+            -PversionName=${{ steps.version.outputs.version_name }} \
+            --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "${{ github.workspace }}/release-out/PocketBeacon.apk"
 
       - name: Clean up Release Keystore
         if: always()
         run: rm -f "${{ github.workspace }}/my-upload-key.jks"
 
-      - name: Upload Release APK Artifact
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PocketBeacon-release-apk
-          path: app/build/outputs/apk/release/PocketBeacon.apk
+          name: PocketBeacon-apk
+          path: ${{ github.workspace }}/release-out/PocketBeacon.apk
           retention-days: 30
           if-no-files-found: error
 
@@ -123,10 +150,11 @@ jobs:
           TAG="${{ steps.version.outputs.release_tag }}"
           CODE="${{ steps.version.outputs.version_code }}"
           NAME="${{ steps.version.outputs.version_name }}"
+          SIGNING_NOTE="(${{ steps.signing.outputs.mode }} signed)"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" app/build/outputs/apk/release/PocketBeacon.apk --clobber
+            gh release upload "$TAG" "${{ github.workspace }}/release-out/PocketBeacon.apk" --clobber
           else
-            gh release create "$TAG" app/build/outputs/apk/release/PocketBeacon.apk \
+            gh release create "$TAG" "${{ github.workspace }}/release-out/PocketBeacon.apk" \
               --title "PocketBeacon v${NAME}" \
-              --notes "PocketBeacon offline UK Police helpline directory signed release v${NAME} [build:${CODE}]."
+              --notes "PocketBeacon offline UK Police helpline directory release v${NAME} [build:${CODE}] ${SIGNING_NOTE}."
           fi

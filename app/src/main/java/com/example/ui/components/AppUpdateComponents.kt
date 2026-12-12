@@ -241,7 +241,7 @@ fun AppReleaseNotesDialog(
                 }
 
                 Text(
-                    text = "Downloads in your browser. Open the downloaded APK and tap Update to keep all Saved helplines and Personal contacts.",
+                    text = "Downloads in your browser. Open the downloaded APK and tap Update to keep Saved helplines and Personal contacts. If updating from an older test build shows \"App not installed\", uninstall the old build once first.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

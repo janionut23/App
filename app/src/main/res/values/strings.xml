@@ -37,7 +37,7 @@
     <string name="info_creator_jan_name">PC 843 Jan Moisiu</string>
     <string name="info_creator_jan_desc">Architect and lead developer of PocketBeacon—uniting offline-first resilience, instant UK county triage, QR signposting, and thermal slip printing to turn frontline care into a one-tap response.</string>
     <string name="info_creator_ethan_name">PC 712 Ethan O\'Shea</string>
-    <string name="info_creator_ethan_desc">Gathered verified UK charity and helpline information and provided frontline design input to keep support details fast and practical for Police officers on duty.</string>
+    <string name="info_creator_ethan_desc">Originated the PocketBeacon concept by collecting charity links in his pocket notebook, and gathered verified UK helpline data with frontline policing input to keep support fast and practical on duty.</string>
     <string name="info_feature_qr_print_title">Scannable QR Codes &amp; Slip Printing</string>
     <string name="info_feature_qr_print_desc">Select any helpline or contact to display a scannable QR code or print a handout slip via a paired Bluetooth thermal printer or Android Print.</string>
     <string name="action_import_link">Import Link</string>

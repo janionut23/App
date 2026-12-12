@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -63,6 +68,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.AppReleaseInfo
 import com.example.data.HelplineEntity
 import com.example.data.HelplineRegion
 import com.example.data.SceneTriageFilter
@@ -70,6 +76,7 @@ import com.example.data.ServiceType
 import com.example.data.UkCounty
 import com.example.ui.BeaconUiState
 import com.example.ui.components.CategoryBrowserSheet
+import com.example.ui.components.DirectoryUpdateBanner
 import com.example.ui.components.HelplineCard
 import com.example.ui.components.serviceVisualStyle
 
@@ -92,6 +99,9 @@ fun DirectoryScreen(
     onToggleHandoffPack: (HelplineEntity) -> Unit,
     onOpenHandoffPack: () -> Unit,
     onResetAllFilters: () -> Unit,
+    onOpenUpdateDetails: (AppReleaseInfo) -> Unit,
+    onDownloadUpdate: (AppReleaseInfo) -> Unit,
+    onDismissUpdateBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showCategoryBrowser by remember { mutableStateOf(false) }
@@ -129,6 +139,25 @@ fun DirectoryScreen(
                     activeCounty = state.activeCounty,
                     showAllRegions = state.showAllRegions
                 )
+            }
+
+            // Dismissible GitHub Release APK Update Banner
+            item(key = "app_update_banner") {
+                val bannerRelease = state.availableUpdateBanner
+                AnimatedVisibility(
+                    visible = bannerRelease != null,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    bannerRelease?.let { release ->
+                        DirectoryUpdateBanner(
+                            release = release,
+                            onViewDetails = { onOpenUpdateDetails(release) },
+                            onDownloadApk = { onDownloadUpdate(release) },
+                            onDismiss = onDismissUpdateBanner
+                        )
+                    }
+                }
             }
 
             // Search Input

@@ -3,6 +3,10 @@ package com.example.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
+import com.example.data.AppReleaseInfo
+import com.example.data.AppUpdateCheckStatus
+import com.example.data.AppUpdateClient
 import com.example.data.CharityAvailabilityEvaluator
 import com.example.data.CharityLinkImporter
 import com.example.data.HelplineDatabase
@@ -13,6 +17,7 @@ import com.example.data.ImportCharityDraft
 import com.example.data.ImportSourceFormat
 import com.example.data.OpenStatusState
 import com.example.data.RegionPreferencesRepository
+import com.example.data.ReleaseCheckException
 import com.example.data.SceneTriageFilter
 import com.example.data.ServiceType
 import com.example.data.UkCounty
@@ -21,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -63,7 +69,14 @@ data class BeaconUiState(
     val openNowCount: Int = 0,
     val handoffPackIds: List<Long> = emptyList(),
     val handoffPackItems: List<HelplineEntity> = emptyList(),
-    val showHandoffPackSheet: Boolean = false
+    val showHandoffPackSheet: Boolean = false,
+    val updateRepoSlug: String = AppUpdateClient.DEFAULT_REPO_SLUG,
+    val lastUpdateCheckMs: Long = 0L,
+    val dismissedReleaseTag: String? = null,
+    val appUpdateStatus: AppUpdateCheckStatus = AppUpdateCheckStatus.Idle,
+    val availableUpdateBanner: AppReleaseInfo? = null,
+    val selectedReleaseForDialog: AppReleaseInfo? = null,
+    val showUpdateRepoDialog: Boolean = false
 )
 
 private data class FilterParams(
@@ -97,6 +110,15 @@ private data class DialogParams(
     val showHandoffPackSheet: Boolean
 )
 
+private data class UpdateUiSnapshot(
+    val repoSlug: String,
+    val lastCheckMs: Long,
+    val dismissedTag: String?,
+    val status: AppUpdateCheckStatus,
+    val selectedRelease: AppReleaseInfo?,
+    val showRepoDialog: Boolean
+)
+
 class BeaconViewModel(application: Application) : AndroidViewModel(application) {
     private val database = HelplineDatabase.getInstance(application)
     private val prefs = RegionPreferencesRepository(application)
@@ -118,6 +140,9 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
     private val handoffPackIds = MutableStateFlow<List<Long>>(emptyList())
     private val showHandoffPackSheet = MutableStateFlow(false)
     private val isSeeded = MutableStateFlow(false)
+    private val appUpdateStatus = MutableStateFlow<AppUpdateCheckStatus>(AppUpdateCheckStatus.Idle)
+    private val selectedReleaseForDialog = MutableStateFlow<AppReleaseInfo?>(null)
+    private val showUpdateRepoDialog = MutableStateFlow(false)
     private val minuteTicker = flow {
         while (true) {
             emit(System.currentTimeMillis() / 60_000L)
@@ -129,6 +154,7 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             repository.ensureSeeded()
             isSeeded.value = true
+            autoCheckForUpdatesIfEligible()
         }
     }
 
@@ -209,13 +235,41 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    val uiState: StateFlow<BeaconUiState> = combine(
+    private val updateSnapshotFlow = combine(
+        prefs.updateRepoSlug,
+        prefs.lastUpdateCheckMs,
+        prefs.dismissedReleaseTag,
+        appUpdateStatus,
+        combine(selectedReleaseForDialog, showUpdateRepoDialog) { sel, showRepo -> sel to showRepo }
+    ) { repoSlug, lastCheckMs, dismissedTag, status, dialogPair ->
+        UpdateUiSnapshot(
+            repoSlug = repoSlug,
+            lastCheckMs = lastCheckMs,
+            dismissedTag = dismissedTag,
+            status = status,
+            selectedRelease = dialogPair.first,
+            showRepoDialog = dialogPair.second
+        )
+    }
+
+    private val coreInputsFlow = combine(
         repository.allHelplines,
         repository.savedHelplines,
         filterFlow,
-        dialogFlow,
-        isSeeded
-    ) { allItems, savedItems, filter, dialog, seeded ->
+        dialogFlow
+    ) { allItems, savedItems, filter, dialog ->
+        Triple(allItems to savedItems, filter, dialog)
+    }
+
+    val uiState: StateFlow<BeaconUiState> = combine(
+        coreInputsFlow,
+        isSeeded,
+        updateSnapshotFlow
+    ) { core, seeded, updateInfo ->
+        val allItems = core.first.first
+        val savedItems = core.first.second
+        val filter = core.second
+        val dialog = core.third
         val activeRegion = HelplineRegion.fromCode(filter.activeRegionCode)
         val activeCounty = UkCounty.fromCode(filter.activeCountyCode)
         val query = filter.searchQuery.trim().lowercase()
@@ -302,6 +356,11 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
         val itemsById = allItems.associateBy { it.id }
         val packItems = dialog.handoffPackIds.mapNotNull { itemsById[it] }
 
+        val updateStatus = updateInfo.status
+        val bannerRelease = (updateStatus as? AppUpdateCheckStatus.UpdateAvailable)
+            ?.release
+            ?.takeIf { it.tagName != updateInfo.dismissedTag }
+
         BeaconUiState(
             isLoading = !seeded && allItems.isEmpty(),
             activeRegion = activeRegion,
@@ -329,7 +388,14 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
             openNowCount = openNowCount,
             handoffPackIds = packItems.map { it.id },
             handoffPackItems = packItems,
-            showHandoffPackSheet = dialog.showHandoffPackSheet
+            showHandoffPackSheet = dialog.showHandoffPackSheet,
+            updateRepoSlug = updateInfo.repoSlug,
+            lastUpdateCheckMs = updateInfo.lastCheckMs,
+            dismissedReleaseTag = updateInfo.dismissedTag,
+            appUpdateStatus = updateStatus,
+            availableUpdateBanner = bannerRelease,
+            selectedReleaseForDialog = updateInfo.selectedRelease,
+            showUpdateRepoDialog = updateInfo.showRepoDialog
         )
     }.stateIn(
         scope = viewModelScope,
@@ -627,6 +693,107 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
             if (selectedDetailId.value == helpline.id) {
                 selectedDetailId.value = null
             }
+        }
+    }
+
+    private suspend fun autoCheckForUpdatesIfEligible() {
+        if (!AppUpdateClient.isNetworkAvailable(getApplication())) return
+        val lastCheck = prefs.lastUpdateCheckMs.first()
+        val now = System.currentTimeMillis()
+        if (now - lastCheck < AppUpdateClient.AUTO_CHECK_COOLDOWN_MS) return
+        val repoSlug = prefs.updateRepoSlug.first()
+        performUpdateCheck(repoSlug = repoSlug, isManual = false)
+    }
+
+    fun checkForAppUpdatesManual() {
+        viewModelScope.launch {
+            if (!AppUpdateClient.isNetworkAvailable(getApplication())) {
+                appUpdateStatus.value = AppUpdateCheckStatus.Error(
+                    message = "No internet connection. Updates will check automatically when online.",
+                    isOffline = true
+                )
+                return@launch
+            }
+            val repoSlug = prefs.updateRepoSlug.first()
+            performUpdateCheck(repoSlug = repoSlug, isManual = true)
+        }
+    }
+
+    private suspend fun performUpdateCheck(repoSlug: String, isManual: Boolean) {
+        if (isManual) {
+            appUpdateStatus.value = AppUpdateCheckStatus.Checking
+        }
+        runCatching {
+            AppUpdateClient.fetchLatestRelease(repoSlug)
+        }.onSuccess { release ->
+            val now = System.currentTimeMillis()
+            prefs.setLastUpdateCheckMs(now)
+            val isNewer = AppUpdateClient.isRemoteReleaseNewer(
+                remote = release,
+                currentVersionCode = BuildConfig.VERSION_CODE,
+                currentVersionName = BuildConfig.VERSION_NAME
+            )
+            if (isNewer) {
+                val dismissedTag = prefs.dismissedReleaseTag.first()
+                if (dismissedTag != null && dismissedTag != release.tagName) {
+                    prefs.setDismissedReleaseTag(null)
+                }
+                appUpdateStatus.value = AppUpdateCheckStatus.UpdateAvailable(
+                    release = release,
+                    checkedAtMs = now
+                )
+            } else {
+                appUpdateStatus.value = AppUpdateCheckStatus.UpToDate(
+                    checkedAtMs = now,
+                    latestTag = release.tagName
+                )
+            }
+        }.onFailure { error ->
+            if (!isManual) return@onFailure
+            val releaseEx = error as? ReleaseCheckException
+            appUpdateStatus.value = AppUpdateCheckStatus.Error(
+                message = error.message ?: "Could not check GitHub Releases right now.",
+                isOffline = releaseEx?.isOffline == true
+            )
+        }
+    }
+
+    fun dismissUpdateBanner() {
+        val current = (appUpdateStatus.value as? AppUpdateCheckStatus.UpdateAvailable)?.release ?: return
+        viewModelScope.launch {
+            prefs.setDismissedReleaseTag(current.tagName)
+        }
+    }
+
+    fun openUpdateReleaseDialog(release: AppReleaseInfo) {
+        selectedReleaseForDialog.value = release
+    }
+
+    fun closeUpdateReleaseDialog() {
+        selectedReleaseForDialog.value = null
+    }
+
+    fun openUpdateRepoDialog() {
+        showUpdateRepoDialog.value = true
+    }
+
+    fun closeUpdateRepoDialog() {
+        showUpdateRepoDialog.value = false
+    }
+
+    fun saveUpdateRepoSlug(slug: String) {
+        viewModelScope.launch {
+            prefs.setUpdateRepoSlug(slug)
+            showUpdateRepoDialog.value = false
+            checkForAppUpdatesManual()
+        }
+    }
+
+    fun resetUpdateRepoSlug() {
+        viewModelScope.launch {
+            prefs.resetUpdateRepoSlug()
+            showUpdateRepoDialog.value = false
+            checkForAppUpdatesManual()
         }
     }
 }

@@ -46,4 +46,10 @@
     <string name="contact_process_title">Contact Process (4 Steps)</string>
     <string name="contact_process_subtitle">Caller &amp; Officer Guide</string>
     <string name="contact_process_officer_badge">OFFICER TIP</string>
+    <string name="info_updates_title">App Updates</string>
+    <string name="action_check_updates">Check Updates</string>
+    <string name="action_download_apk">Download APK</string>
+    <string name="action_configure_source">Source</string>
+    <string name="update_source_dialog_title">Update Repository</string>
+    <string name="cd_dismiss_update">Dismiss app update notice</string>
 </resources>

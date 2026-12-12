@@ -651,7 +651,7 @@ object CharityLinkImporter {
  * Pure-Kotlin recursive-descent JSON parser so JSON parsing works consistently
  * on both Android devices and pure-JVM unit tests without org.json stubs.
  */
-private class MiniJsonParser(private val text: String) {
+internal class MiniJsonParser(private val text: String) {
     private var pos = 0
 
     fun parse(): Any? {

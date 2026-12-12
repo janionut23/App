@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +20,9 @@ class RegionPreferencesRepository(private val context: Context) {
     private val activeRegionKey = stringPreferencesKey("active_region_code")
     private val activeCountyKey = stringPreferencesKey("active_county_code")
     private val seedVersionKey = intPreferencesKey("seed_version")
+    private val updateRepoSlugKey = stringPreferencesKey("update_repo_slug")
+    private val lastUpdateCheckMsKey = longPreferencesKey("last_update_check_ms")
+    private val dismissedReleaseTagKey = stringPreferencesKey("dismissed_release_tag")
 
     val activeRegionCode: Flow<String> = context.beaconDataStore.data.map { prefs ->
         val raw = prefs[activeRegionKey]
@@ -32,6 +36,19 @@ class RegionPreferencesRepository(private val context: Context) {
     val activeCountyCode: Flow<String?> = context.beaconDataStore.data.map { prefs ->
         val raw = prefs[activeCountyKey]
         if (raw != null && UkCounty.entries.any { it.code == raw }) raw else null
+    }
+
+    val updateRepoSlug: Flow<String> = context.beaconDataStore.data.map { prefs ->
+        val stored = prefs[updateRepoSlugKey]
+        if (!stored.isNullOrBlank()) stored else AppUpdateClient.DEFAULT_REPO_SLUG
+    }
+
+    val lastUpdateCheckMs: Flow<Long> = context.beaconDataStore.data.map { prefs ->
+        prefs[lastUpdateCheckMsKey] ?: 0L
+    }
+
+    val dismissedReleaseTag: Flow<String?> = context.beaconDataStore.data.map { prefs ->
+        prefs[dismissedReleaseTagKey]?.takeIf { it.isNotBlank() }
     }
 
     suspend fun setActiveRegion(regionCode: String) {
@@ -67,6 +84,37 @@ class RegionPreferencesRepository(private val context: Context) {
     suspend fun setSeedVersion(version: Int) {
         context.beaconDataStore.edit { prefs ->
             prefs[seedVersionKey] = version
+        }
+    }
+
+    suspend fun setUpdateRepoSlug(slug: String) {
+        val normalized = AppUpdateClient.normalizeRepoSlug(slug)
+        context.beaconDataStore.edit { prefs ->
+            prefs[updateRepoSlugKey] = normalized
+            prefs.remove(dismissedReleaseTagKey)
+        }
+    }
+
+    suspend fun resetUpdateRepoSlug() {
+        context.beaconDataStore.edit { prefs ->
+            prefs[updateRepoSlugKey] = AppUpdateClient.DEFAULT_REPO_SLUG
+            prefs.remove(dismissedReleaseTagKey)
+        }
+    }
+
+    suspend fun setLastUpdateCheckMs(timestampMs: Long) {
+        context.beaconDataStore.edit { prefs ->
+            prefs[lastUpdateCheckMsKey] = timestampMs
+        }
+    }
+
+    suspend fun setDismissedReleaseTag(tag: String?) {
+        context.beaconDataStore.edit { prefs ->
+            if (tag.isNullOrBlank()) {
+                prefs.remove(dismissedReleaseTagKey)
+            } else {
+                prefs[dismissedReleaseTagKey] = tag
+            }
         }
     }
 }

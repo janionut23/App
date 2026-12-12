@@ -8,28 +8,41 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FactCheck
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.LocalPolice
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.OfflineBolt
 import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,14 +54,26 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.R
+import com.example.data.AppReleaseInfo
+import com.example.data.AppUpdateCheckStatus
 import com.example.data.UkCounty
 import com.example.ui.BeaconUiState
+import com.example.ui.theme.NumberFontFamily
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun InfoScreen(
     state: BeaconUiState,
+    onCheckForUpdates: () -> Unit,
+    onOpenUpdateDetails: (AppReleaseInfo) -> Unit,
+    onDownloadUpdate: (AppReleaseInfo) -> Unit,
+    onOpenUpdateRepoConfig: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val officialCount = state.allHelplines.count { !it.isUserCreated }
@@ -148,6 +173,17 @@ fun InfoScreen(
                         }
                     }
                 }
+            }
+
+            // App Updates Card (GitHub Releases)
+            item(key = "info_app_updates") {
+                AppUpdatesCard(
+                    state = state,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onOpenUpdateDetails = onOpenUpdateDetails,
+                    onDownloadUpdate = onDownloadUpdate,
+                    onOpenUpdateRepoConfig = onOpenUpdateRepoConfig
+                )
             }
 
             // About & Purpose Description Card
@@ -281,6 +317,275 @@ fun InfoScreen(
         }
     }
 }
+
+@Composable
+private fun AppUpdatesCard(
+    state: BeaconUiState,
+    onCheckForUpdates: () -> Unit,
+    onOpenUpdateDetails: (AppReleaseInfo) -> Unit,
+    onDownloadUpdate: (AppReleaseInfo) -> Unit,
+    onOpenUpdateRepoConfig: () -> Unit
+) {
+    val updateStatus = state.appUpdateStatus
+    val isChecking = updateStatus is AppUpdateCheckStatus.Checking
+    val lastCheckText = if (state.lastUpdateCheckMs > 0L) {
+        SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.UK).format(Date(state.lastUpdateCheckMs))
+    } else {
+        "Not checked yet"
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("info_updates_card"),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            1.dp,
+            if (updateStatus is AppUpdateCheckStatus.UpdateAvailable) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SystemUpdate,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.info_updates_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                UpdateStatusBadge(status = updateStatus)
+            }
+
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Installed: v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontFamily = NumberFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "GitHub: ${state.updateRepoSlug}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = NumberFontFamily,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Last checked: $lastCheckText • Auto-checks when online",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (updateStatus is AppUpdateCheckStatus.UpdateAvailable) {
+                val release = updateStatus.release
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "New release ready: ${release.tagName}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            text = release.releaseNotes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TextButton(
+                                onClick = { onOpenUpdateDetails(release) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("info_update_notes_button")
+                            ) {
+                                Text("Release Notes")
+                            }
+                            Button(
+                                onClick = { onDownloadUpdate(release) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("info_download_apk_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Download,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.action_download_apk), maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            } else if (updateStatus is AppUpdateCheckStatus.Error) {
+                Text(
+                    text = updateStatus.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("info_update_error_text")
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onCheckForUpdates,
+                    enabled = !isChecking,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("info_check_updates_button")
+                ) {
+                    if (isChecking) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Checking…", maxLines = 1)
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.action_check_updates), maxLines = 1)
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onOpenUpdateRepoConfig,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("info_configure_repo_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.action_configure_source), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateStatusBadge(status: AppUpdateCheckStatus) {
+    val (bg, fg, label, icon) = when (status) {
+        AppUpdateCheckStatus.Idle -> QuadTuple(
+            MaterialTheme.colorScheme.surfaceVariant,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            "Auto-Check On",
+            Icons.Rounded.SystemUpdate
+        )
+        AppUpdateCheckStatus.Checking -> QuadTuple(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+            "Checking…",
+            Icons.Rounded.Refresh
+        )
+        is AppUpdateCheckStatus.UpToDate -> QuadTuple(
+            MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.onSecondaryContainer,
+            "Up to Date",
+            Icons.Rounded.CheckCircle
+        )
+        is AppUpdateCheckStatus.UpdateAvailable -> QuadTuple(
+            MaterialTheme.colorScheme.primary,
+            MaterialTheme.colorScheme.onPrimary,
+            "v${status.release.versionName} Ready",
+            Icons.Rounded.Download
+        )
+        is AppUpdateCheckStatus.Error -> QuadTuple(
+            MaterialTheme.colorScheme.surfaceVariant,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            if (status.isOffline) "Offline" else "Check Paused",
+            Icons.Rounded.CloudOff
+        )
+    }
+
+    Surface(
+        color = bg,
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(13.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = fg,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+private data class QuadTuple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
 @Composable
 private fun CreditPersonRow(

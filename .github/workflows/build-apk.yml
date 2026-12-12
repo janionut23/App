@@ -2,10 +2,25 @@ name: Build Android APK
 
 on:
   push:
+    tags:
+      - 'v*'
+    branches:
+      - '**'
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish a GitHub Release with PocketBeacon.apk attached'
+        required: false
+        default: false
+        type: boolean
+      release_tag:
+        description: 'Release tag name when publishing manually (e.g. v1.1)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -39,6 +54,28 @@ jobs:
             keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Resolve version metadata
+        id: version
+        run: |
+          VERSION_CODE=$((GITHUB_RUN_NUMBER + 1))
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            RELEASE_TAG="${GITHUB_REF_NAME}"
+            VERSION_NAME="${GITHUB_REF_NAME#v}"
+          elif [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ -n "${{ inputs.release_tag }}" ]; then
+            RAW_TAG="${{ inputs.release_tag }}"
+            case "$RAW_TAG" in
+              v*|V*) RELEASE_TAG="v${RAW_TAG#?}" ;;
+              *) RELEASE_TAG="v${RAW_TAG}" ;;
+            esac
+            VERSION_NAME="${RELEASE_TAG#v}"
+          else
+            VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
+            RELEASE_TAG="v${VERSION_NAME}"
+          fi
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+
       - name: Run unit tests
         run: |
           chmod +x gradlew
@@ -46,7 +83,10 @@ jobs:
 
       - name: Build Debug APK
         run: |
-          ./gradlew :app:assembleDebug --no-daemon
+          ./gradlew :app:assembleDebug \
+            -PversionCode=${{ steps.version.outputs.version_code }} \
+            -PversionName=${{ steps.version.outputs.version_name }} \
+            --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/PocketBeacon.apk
 
       - name: Upload APK Artifact
@@ -56,3 +96,19 @@ jobs:
           path: app/build/outputs/apk/debug/PocketBeacon.apk
           retention-days: 30
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.version.outputs.release_tag }}"
+          CODE="${{ steps.version.outputs.version_code }}"
+          NAME="${{ steps.version.outputs.version_name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" app/build/outputs/apk/debug/PocketBeacon.apk --clobber
+          else
+            gh release create "$TAG" app/build/outputs/apk/debug/PocketBeacon.apk \
+              --title "PocketBeacon v${NAME}" \
+              --notes "PocketBeacon offline UK Police helpline directory release v${NAME} [build:${CODE}]."
+          fi

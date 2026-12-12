@@ -63,14 +63,18 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.data.AppReleaseInfo
+import com.example.data.AppUpdateCheckStatus
 import com.example.data.HelplineEntity
 import com.example.ui.BeaconViewModel
+import com.example.ui.components.AppReleaseNotesDialog
 import com.example.ui.components.CountyPickerSheet
 import com.example.ui.components.EditImportedCharityDialog
 import com.example.ui.components.HandoffPackSheet
 import com.example.ui.components.HelplineDetailSheet
 import com.example.ui.components.ImportCharityLinkDialog
 import com.example.ui.components.PersonalContactDialog
+import com.example.ui.components.UpdateRepoConfigDialog
 import com.example.ui.components.copyPhoneToClipboard
 import com.example.ui.components.dialPhoneNumber
 import com.example.ui.components.openExternalWebsite
@@ -193,6 +197,14 @@ fun BeaconLineApp(
         }
     }
 
+    fun launchUpdateUrl(url: String) {
+        if (!openExternalWebsite(context, url)) {
+            scope.launch {
+                snackbarHostState.showSnackbar("No browser available to open $url")
+            }
+        }
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavRail = maxWidth >= 700.dp
 
@@ -286,15 +298,25 @@ fun BeaconLineApp(
                     ) {
                         topDestinations.forEach { dest ->
                             val selected = currentDestination?.hierarchy?.any { it.route == dest.route } == true
+                            val hasReadyUpdate = dest.route == Routes.INFO &&
+                                state.appUpdateStatus is AppUpdateCheckStatus.UpdateAvailable
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = { navigateTopLevel(dest.route) },
                                 modifier = Modifier.testTag(dest.testTag),
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = stringResource(dest.labelRes)
-                                    )
+                                    BadgedBox(
+                                        badge = {
+                                            if (hasReadyUpdate) {
+                                                Badge()
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                            contentDescription = stringResource(dest.labelRes)
+                                        )
+                                    }
                                 },
                                 label = {
                                     Text(
@@ -321,15 +343,25 @@ fun BeaconLineApp(
                         Spacer(modifier = Modifier.weight(1f))
                         topDestinations.forEach { dest ->
                             val selected = currentDestination?.hierarchy?.any { it.route == dest.route } == true
+                            val hasReadyUpdate = dest.route == Routes.INFO &&
+                                state.appUpdateStatus is AppUpdateCheckStatus.UpdateAvailable
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = { navigateTopLevel(dest.route) },
                                 modifier = Modifier.testTag(dest.testTag),
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = stringResource(dest.labelRes)
-                                    )
+                                    BadgedBox(
+                                        badge = {
+                                            if (hasReadyUpdate) {
+                                                Badge()
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                            contentDescription = stringResource(dest.labelRes)
+                                        )
+                                    }
                                 },
                                 label = {
                                     Text(text = stringResource(dest.labelRes))
@@ -367,7 +399,10 @@ fun BeaconLineApp(
                             onToggleFavorite = { helpline -> viewModel.toggleFavorite(helpline) },
                             onToggleHandoffPack = { helpline -> handleToggleHandoffPack(helpline) },
                             onOpenHandoffPack = { viewModel.openHandoffPackSheet() },
-                            onResetAllFilters = { viewModel.resetAllDirectoryFilters() }
+                            onResetAllFilters = { viewModel.resetAllDirectoryFilters() },
+                            onOpenUpdateDetails = { release -> viewModel.openUpdateReleaseDialog(release) },
+                            onDownloadUpdate = { release -> launchUpdateUrl(release.apkDownloadUrl) },
+                            onDismissUpdateBanner = { viewModel.dismissUpdateBanner() }
                         )
                     }
 
@@ -409,7 +444,13 @@ fun BeaconLineApp(
                     }
 
                     composable(Routes.INFO) {
-                        InfoScreen(state = state)
+                        InfoScreen(
+                            state = state,
+                            onCheckForUpdates = { viewModel.checkForAppUpdatesManual() },
+                            onOpenUpdateDetails = { release -> viewModel.openUpdateReleaseDialog(release) },
+                            onDownloadUpdate = { release -> launchUpdateUrl(release.apkDownloadUrl) },
+                            onOpenUpdateRepoConfig = { viewModel.openUpdateRepoDialog() }
+                        )
                     }
                 }
             }
@@ -575,6 +616,44 @@ fun BeaconLineApp(
                     }
                 }
             }
+        )
+    }
+
+    // App Release Notes Dialog
+    state.selectedReleaseForDialog?.let { release ->
+        AppReleaseNotesDialog(
+            release = release,
+            currentVersionName = BuildConfig.VERSION_NAME,
+            currentVersionCode = BuildConfig.VERSION_CODE,
+            onDownloadApk = {
+                viewModel.closeUpdateReleaseDialog()
+                launchUpdateUrl(release.apkDownloadUrl)
+            },
+            onOpenReleasePage = {
+                viewModel.closeUpdateReleaseDialog()
+                launchUpdateUrl(release.releasePageUrl)
+            },
+            onDismiss = { viewModel.closeUpdateReleaseDialog() }
+        )
+    }
+
+    // Configure Update Repository Dialog
+    if (state.showUpdateRepoDialog) {
+        UpdateRepoConfigDialog(
+            currentSlug = state.updateRepoSlug,
+            onSave = { slug ->
+                viewModel.saveUpdateRepoSlug(slug)
+                scope.launch {
+                    snackbarHostState.showSnackbar("Update source set to $slug")
+                }
+            },
+            onResetDefault = {
+                viewModel.resetUpdateRepoSlug()
+                scope.launch {
+                    snackbarHostState.showSnackbar("Reset update source to default")
+                }
+            },
+            onDismiss = { viewModel.closeUpdateRepoDialog() }
         )
     }
 }

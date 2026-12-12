@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.data.AppUpdateClient
 import com.example.data.AvailabilityStatusKind
 import com.example.data.CharityAvailabilityEvaluator
 import com.example.data.CharityLinkImporter
@@ -336,5 +337,54 @@ class ExampleUnitTest {
         val respectStatus = CharityAvailabilityEvaluator.evaluate(respect.availability, isoDay = 3, minuteOfDay = 11 * 60)
         assertTrue(SceneTriageFilter.REHABILITATION.matches(respect, respectStatus))
         assertTrue(SceneTriageFilter.DOMESTIC_SAFE.matches(respect, respectStatus))
+    }
+
+    @Test
+    fun appUpdateClient_normalizesRepoAndParsesGitHubRelease() {
+        assertEquals("janionut23/App", AppUpdateClient.DEFAULT_REPO_SLUG)
+        assertEquals("janionut23/App", AppUpdateClient.normalizeRepoSlug("janionut23/App"))
+        assertEquals(
+            "janionut23/App",
+            AppUpdateClient.normalizeRepoSlug("https://github.com/janionut23/App/releases")
+        )
+        assertEquals(
+            "janionut23/App",
+            AppUpdateClient.normalizeRepoSlug("git@github.com:janionut23/App.git")
+        )
+
+        val releaseJson = """
+            {
+              "tag_name": "v1.2",
+              "name": "PocketBeacon v1.2",
+              "html_url": "https://github.com/janionut23/App/releases/tag/v1.2",
+              "published_at": "2026-12-12T10:00:00Z",
+              "body": "Added UK perpetrator rehabilitation charities.\n[build:4]",
+              "assets": [
+                {
+                  "name": "PocketBeacon.apk",
+                  "browser_download_url": "https://github.com/janionut23/App/releases/download/v1.2/PocketBeacon.apk"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val release = AppUpdateClient.parseLatestReleaseJson(releaseJson, "janionut23/App")
+        assertEquals("v1.2", release.tagName)
+        assertEquals("1.2", release.versionName)
+        assertEquals(4, release.versionCode)
+        assertTrue(release.hasDirectApkAsset)
+        assertEquals(
+            "https://github.com/janionut23/App/releases/download/v1.2/PocketBeacon.apk",
+            release.apkDownloadUrl
+        )
+        assertFalse(release.releaseNotes.contains("[build:4]"))
+        assertTrue(release.releaseNotes.contains("rehabilitation charities"))
+
+        assertTrue(AppUpdateClient.isRemoteReleaseNewer(release, currentVersionCode = 1, currentVersionName = "1.0"))
+        assertFalse(AppUpdateClient.isRemoteReleaseNewer(release, currentVersionCode = 5, currentVersionName = "1.3"))
+
+        val tagOnlyRelease = release.copy(versionCode = null, tagName = "v1.1", versionName = "1.1")
+        assertTrue(AppUpdateClient.isRemoteReleaseNewer(tagOnlyRelease, currentVersionCode = 1, currentVersionName = "1.0"))
+        assertFalse(AppUpdateClient.isRemoteReleaseNewer(tagOnlyRelease, currentVersionCode = 1, currentVersionName = "1.1"))
     }
 }

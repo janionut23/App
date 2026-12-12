@@ -16,8 +16,11 @@ import com.example.data.HelplineRepository
 import com.example.data.ImportCharityDraft
 import com.example.data.ImportSourceFormat
 import com.example.data.OpenStatusState
+import com.example.data.PatrolThemeMode
 import com.example.data.RegionPreferencesRepository
 import com.example.data.ReleaseCheckException
+import com.example.data.SafeguardingChecklistCatalog
+import com.example.data.SafeguardingScenarioType
 import com.example.data.SceneTriageFilter
 import com.example.data.ServiceType
 import com.example.data.UkCounty
@@ -77,7 +80,10 @@ data class BeaconUiState(
     val appUpdateStatus: AppUpdateCheckStatus = AppUpdateCheckStatus.Idle,
     val availableUpdateBanner: AppReleaseInfo? = null,
     val selectedReleaseForDialog: AppReleaseInfo? = null,
-    val showUpdateRepoDialog: Boolean = false
+    val showUpdateRepoDialog: Boolean = false,
+    val patrolThemeMode: PatrolThemeMode = PatrolThemeMode.SYSTEM,
+    val showSafeguardingSheet: Boolean = false,
+    val checkedChecklistIds: Set<String> = emptySet()
 )
 
 private data class FilterParams(
@@ -145,6 +151,8 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
     private val appUpdateStatus = MutableStateFlow<AppUpdateCheckStatus>(AppUpdateCheckStatus.Idle)
     private val selectedReleaseForDialog = MutableStateFlow<AppReleaseInfo?>(null)
     private val showUpdateRepoDialog = MutableStateFlow(false)
+    private val showSafeguardingSheet = MutableStateFlow(false)
+    private val checkedChecklistIds = MutableStateFlow<Set<String>>(emptySet())
     private val minuteTicker = flow {
         while (true) {
             emit(System.currentTimeMillis() / 60_000L)
@@ -271,11 +279,20 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
         Triple(allItems to savedItems, filter, dialog)
     }
 
+    private val patrolToolsFlow = combine(
+        prefs.patrolThemeMode,
+        showSafeguardingSheet,
+        checkedChecklistIds
+    ) { themeMode, showChecklists, checkedIds ->
+        Triple(themeMode, showChecklists, checkedIds)
+    }
+
     val uiState: StateFlow<BeaconUiState> = combine(
         coreInputsFlow,
         isSeeded,
-        updateSnapshotFlow
-    ) { core, seeded, updateInfo ->
+        updateSnapshotFlow,
+        patrolToolsFlow
+    ) { core, seeded, updateInfo, patrolTools ->
         val allItems = core.first.first
         val savedItems = core.first.second
         val filter = core.second
@@ -406,7 +423,10 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
             appUpdateStatus = updateStatus,
             availableUpdateBanner = bannerRelease,
             selectedReleaseForDialog = updateInfo.selectedRelease,
-            showUpdateRepoDialog = updateInfo.showRepoDialog
+            showUpdateRepoDialog = updateInfo.showRepoDialog,
+            patrolThemeMode = patrolTools.first,
+            showSafeguardingSheet = patrolTools.second,
+            checkedChecklistIds = patrolTools.third
         )
     }.stateIn(
         scope = viewModelScope,
@@ -817,5 +837,41 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
             showUpdateRepoDialog.value = false
             checkForAppUpdatesManual()
         }
+    }
+
+    fun setPatrolThemeMode(mode: PatrolThemeMode) {
+        viewModelScope.launch {
+            prefs.setPatrolThemeMode(mode)
+        }
+    }
+
+    fun openSafeguardingSheet() {
+        showSafeguardingSheet.value = true
+    }
+
+    fun closeSafeguardingSheet() {
+        showSafeguardingSheet.value = false
+    }
+
+    fun toggleChecklistItem(itemId: String) {
+        val current = checkedChecklistIds.value
+        checkedChecklistIds.value = if (itemId in current) {
+            current - itemId
+        } else {
+            current + itemId
+        }
+    }
+
+    fun resetChecklistScenario(scenario: SafeguardingScenarioType) {
+        val idsToClear = SafeguardingChecklistCatalog.itemsForScenario(scenario).map { it.id }.toSet()
+        checkedChecklistIds.value = checkedChecklistIds.value - idsToClear
+    }
+
+    fun applySafeguardingDirectoryFilter(scenario: SafeguardingScenarioType) {
+        searchQuery.value = ""
+        openNowOnly.value = false
+        selectedSceneFilter.value = scenario.targetSceneFilter
+        selectedServiceType.value = scenario.targetServiceType
+        showSafeguardingSheet.value = false
     }
 }

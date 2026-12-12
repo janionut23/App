@@ -2,8 +2,10 @@ package com.example
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAddCheck
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Explore
@@ -21,8 +24,10 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocalPhone
 import androidx.compose.material.icons.rounded.AddLink
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocalPhone
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Badge
@@ -41,8 +46,10 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,6 +73,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.data.AppReleaseInfo
 import com.example.data.AppUpdateCheckStatus
 import com.example.data.HelplineEntity
+import com.example.data.PatrolThemeMode
 import com.example.ui.BeaconViewModel
 import com.example.ui.components.AppReleaseNotesDialog
 import com.example.ui.components.CountyPickerSheet
@@ -74,6 +82,7 @@ import com.example.ui.components.HandoffPackSheet
 import com.example.ui.components.HelplineDetailSheet
 import com.example.ui.components.ImportCharityLinkDialog
 import com.example.ui.components.PersonalContactDialog
+import com.example.ui.components.SafeguardingChecklistSheet
 import com.example.ui.components.UpdateRepoConfigDialog
 import com.example.ui.components.copyPhoneToClipboard
 import com.example.ui.components.dialPhoneNumber
@@ -137,8 +146,42 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            BeaconLineTheme {
-                BeaconLineApp()
+            val mainViewModel: BeaconViewModel = viewModel()
+            val appState by mainViewModel.uiState.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val isNightPatrolActive = when (appState.patrolThemeMode) {
+                PatrolThemeMode.DARK -> true
+                PatrolThemeMode.LIGHT -> false
+                PatrolThemeMode.SYSTEM -> systemDark
+            }
+
+            DisposableEffect(isNightPatrolActive) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (isNightPatrolActive) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    },
+                    navigationBarStyle = if (isNightPatrolActive) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    }
+                )
+                onDispose {}
+            }
+
+            BeaconLineTheme(darkTheme = isNightPatrolActive) {
+                BeaconLineApp(
+                    viewModel = mainViewModel,
+                    isNightPatrolActive = isNightPatrolActive
+                )
             }
         }
     }
@@ -147,7 +190,8 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BeaconLineApp(
-    viewModel: BeaconViewModel = viewModel()
+    viewModel: BeaconViewModel = viewModel(),
+    isNightPatrolActive: Boolean = isSystemInDarkTheme()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
@@ -213,7 +257,7 @@ fun BeaconLineApp(
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
-                CenterAlignedTopAppBar(
+                TopAppBar(
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically
@@ -228,11 +272,52 @@ fun BeaconLineApp(
                             Text(
                                 text = stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
                     actions = {
+                        IconButton(
+                            onClick = {
+                                val nextMode = if (isNightPatrolActive) {
+                                    PatrolThemeMode.LIGHT
+                                } else {
+                                    PatrolThemeMode.DARK
+                                }
+                                viewModel.setPatrolThemeMode(nextMode)
+                            },
+                            modifier = Modifier.testTag("header_night_patrol_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isNightPatrolActive) {
+                                    Icons.Rounded.LightMode
+                                } else {
+                                    Icons.Rounded.DarkMode
+                                },
+                                contentDescription = stringResource(R.string.cd_toggle_night_patrol),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        IconButton(
+                            onClick = { viewModel.openSafeguardingSheet() },
+                            modifier = Modifier.testTag("header_checklists_button")
+                        ) {
+                            BadgedBox(
+                                badge = {
+                                    if (state.checkedChecklistIds.isNotEmpty()) {
+                                        Badge()
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.FactCheck,
+                                    contentDescription = stringResource(R.string.cd_open_checklists),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                         if (state.handoffPackItems.isNotEmpty()) {
                             IconButton(
                                 onClick = { viewModel.openHandoffPackSheet() },
@@ -284,7 +369,7 @@ fun BeaconLineApp(
                             )
                         }
                     },
-                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background,
                         titleContentColor = MaterialTheme.colorScheme.onBackground
                     )
@@ -449,7 +534,9 @@ fun BeaconLineApp(
                             onCheckForUpdates = { viewModel.checkForAppUpdatesManual() },
                             onOpenUpdateDetails = { release -> viewModel.openUpdateReleaseDialog(release) },
                             onDownloadUpdate = { release -> launchUpdateUrl(release.apkDownloadUrl) },
-                            onOpenUpdateRepoConfig = { viewModel.openUpdateRepoDialog() }
+                            onOpenUpdateRepoConfig = { viewModel.openUpdateRepoDialog() },
+                            onSetPatrolThemeMode = { mode -> viewModel.setPatrolThemeMode(mode) },
+                            onOpenChecklists = { viewModel.openSafeguardingSheet() }
                         )
                     }
                 }
@@ -655,6 +742,23 @@ fun BeaconLineApp(
                 }
             },
             onDismiss = { viewModel.closeUpdateRepoDialog() }
+        )
+    }
+
+    // On-Scene Safeguarding Quick Checklists Sheet
+    if (state.showSafeguardingSheet) {
+        SafeguardingChecklistSheet(
+            checkedIds = state.checkedChecklistIds,
+            onToggleItem = { itemId -> viewModel.toggleChecklistItem(itemId) },
+            onResetScenario = { scenario -> viewModel.resetChecklistScenario(scenario) },
+            onOpenMatchingCharities = { scenario ->
+                viewModel.applySafeguardingDirectoryFilter(scenario)
+                navigateTopLevel(Routes.DIRECTORY)
+                scope.launch {
+                    snackbarHostState.showSnackbar("Filtered Directory for ${scenario.shortTitle}")
+                }
+            },
+            onDismiss = { viewModel.closeSafeguardingSheet() }
         )
     }
 }

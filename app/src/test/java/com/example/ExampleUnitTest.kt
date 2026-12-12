@@ -9,6 +9,9 @@ import com.example.data.HelplineEntity
 import com.example.data.HelplineRegion
 import com.example.data.HelplineSeedData
 import com.example.data.ImportSourceFormat
+import com.example.data.PatrolThemeMode
+import com.example.data.SafeguardingChecklistCatalog
+import com.example.data.SafeguardingScenarioType
 import com.example.data.SceneTriageFilter
 import com.example.data.ServiceType
 import com.example.data.UkCounty
@@ -441,5 +444,29 @@ class ExampleUnitTest {
             "https://github.com/janionut23/App/releases/tag/v1.4.0",
             fallback.releasePageUrl
         )
+    }
+
+    @Test
+    fun patrolThemeMode_and_safeguardingChecklists_areValid() {
+        assertEquals(PatrolThemeMode.SYSTEM, PatrolThemeMode.fromCode(null))
+        assertEquals(PatrolThemeMode.SYSTEM, PatrolThemeMode.fromCode("UNKNOWN"))
+        assertEquals(PatrolThemeMode.DARK, PatrolThemeMode.fromCode("DARK"))
+        assertEquals(PatrolThemeMode.LIGHT, PatrolThemeMode.fromCode("LIGHT"))
+
+        val allItems = SafeguardingChecklistCatalog.allItems()
+        assertEquals(allItems.size, allItems.map { it.id }.toSet().size)
+
+        SafeguardingScenarioType.entries.forEach { scenario ->
+            val items = SafeguardingChecklistCatalog.itemsForScenario(scenario)
+            assertEquals("Expected 5 prompts for ${scenario.id}", 5, items.size)
+            assertTrue(
+                "Expected target filter or category for ${scenario.id}",
+                scenario.targetSceneFilter != null || scenario.targetServiceType != null
+            )
+            items.forEach { item ->
+                assertTrue(item.title.isNotBlank())
+                assertTrue(item.guidance.isNotBlank())
+            }
+        }
     }
 }

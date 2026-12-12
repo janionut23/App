@@ -16,6 +16,18 @@ private val Context.beaconDataStore: DataStore<Preferences> by preferencesDataSt
     name = "beaconline_preferences"
 )
 
+enum class PatrolThemeMode(val code: String, val label: String) {
+    SYSTEM("SYSTEM", "System"),
+    LIGHT("LIGHT", "Daylight"),
+    DARK("DARK", "Night Patrol");
+
+    companion object {
+        fun fromCode(code: String?): PatrolThemeMode {
+            return entries.firstOrNull { it.code == code } ?: SYSTEM
+        }
+    }
+}
+
 class RegionPreferencesRepository(private val context: Context) {
     private val activeRegionKey = stringPreferencesKey("active_region_code")
     private val activeCountyKey = stringPreferencesKey("active_county_code")
@@ -24,6 +36,7 @@ class RegionPreferencesRepository(private val context: Context) {
     private val updateAccessTokenKey = stringPreferencesKey("update_access_token")
     private val lastUpdateCheckMsKey = longPreferencesKey("last_update_check_ms")
     private val dismissedReleaseTagKey = stringPreferencesKey("dismissed_release_tag")
+    private val patrolThemeModeKey = stringPreferencesKey("patrol_theme_mode")
 
     val activeRegionCode: Flow<String> = context.beaconDataStore.data.map { prefs ->
         val raw = prefs[activeRegionKey]
@@ -54,6 +67,10 @@ class RegionPreferencesRepository(private val context: Context) {
 
     val dismissedReleaseTag: Flow<String?> = context.beaconDataStore.data.map { prefs ->
         prefs[dismissedReleaseTagKey]?.takeIf { it.isNotBlank() }
+    }
+
+    val patrolThemeMode: Flow<PatrolThemeMode> = context.beaconDataStore.data.map { prefs ->
+        PatrolThemeMode.fromCode(prefs[patrolThemeModeKey])
     }
 
     suspend fun setActiveRegion(regionCode: String) {
@@ -132,6 +149,12 @@ class RegionPreferencesRepository(private val context: Context) {
             } else {
                 prefs[dismissedReleaseTagKey] = tag
             }
+        }
+    }
+
+    suspend fun setPatrolThemeMode(mode: PatrolThemeMode) {
+        context.beaconDataStore.edit { prefs ->
+            prefs[patrolThemeModeKey] = mode.code
         }
     }
 }

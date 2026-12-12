@@ -18,9 +18,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
+import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocalPolice
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Lock
@@ -34,10 +38,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +67,7 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.data.AppReleaseInfo
 import com.example.data.AppUpdateCheckStatus
+import com.example.data.PatrolThemeMode
 import com.example.data.UkCounty
 import com.example.ui.BeaconUiState
 import com.example.ui.theme.NumberFontFamily
@@ -73,6 +82,8 @@ fun InfoScreen(
     onOpenUpdateDetails: (AppReleaseInfo) -> Unit,
     onDownloadUpdate: (AppReleaseInfo) -> Unit,
     onOpenUpdateRepoConfig: () -> Unit,
+    onSetPatrolThemeMode: (PatrolThemeMode) -> Unit,
+    onOpenChecklists: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val officialCount = state.allHelplines.count { !it.isUserCreated }
@@ -174,14 +185,11 @@ fun InfoScreen(
                 }
             }
 
-            // App Updates Card (GitHub Releases)
-            item(key = "info_app_updates") {
-                AppUpdatesCard(
-                    state = state,
-                    onCheckForUpdates = onCheckForUpdates,
-                    onOpenUpdateDetails = onOpenUpdateDetails,
-                    onDownloadUpdate = onDownloadUpdate,
-                    onOpenUpdateRepoConfig = onOpenUpdateRepoConfig
+            // Patrol Display Mode Selector (Daylight / Night Patrol / System)
+            item(key = "info_display_mode") {
+                PatrolDisplayModeCard(
+                    selectedMode = state.patrolThemeMode,
+                    onSelectMode = onSetPatrolThemeMode
                 )
             }
 
@@ -305,6 +313,122 @@ fun InfoScreen(
                             icon = Icons.Rounded.OfflineBolt,
                             title = "100% Offline & Personal Contacts",
                             description = "All helpline numbers, guidance notes, and QR generation work offline, with space in Saved for your own local contacts."
+                        )
+
+                        FeatureGuideRow(
+                            icon = Icons.AutoMirrored.Rounded.FactCheck,
+                            title = "On-Scene Safeguarding Checklists",
+                            description = "Session-only frontline aide-memoire cards for Domestic Abuse, Mental Health S136, Child Safeguarding, and Exploitation—zero case data stored."
+                        )
+
+                        FilledTonalButton(
+                            onClick = onOpenChecklists,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("info_open_checklists_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.FactCheck,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Open On-Scene Checklists")
+                        }
+                    }
+                }
+            }
+
+            // App Updates Card (GitHub Releases) — positioned at the bottom
+            item(key = "info_app_updates") {
+                AppUpdatesCard(
+                    state = state,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onOpenUpdateDetails = onOpenUpdateDetails,
+                    onDownloadUpdate = onDownloadUpdate,
+                    onOpenUpdateRepoConfig = onOpenUpdateRepoConfig
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PatrolDisplayModeCard(
+    selectedMode: PatrolThemeMode,
+    onSelectMode: (PatrolThemeMode) -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("info_display_mode_card"),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DarkMode,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = stringResource(R.string.info_display_mode_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            Text(
+                text = "Lock Night Patrol dark mode to reduce screen glare in patrol vehicles and during night shifts, even if your device stays in Daylight.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                PatrolThemeMode.entries.forEachIndexed { index, mode ->
+                    val icon = when (mode) {
+                        PatrolThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto
+                        PatrolThemeMode.LIGHT -> Icons.Rounded.LightMode
+                        PatrolThemeMode.DARK -> Icons.Rounded.DarkMode
+                    }
+                    SegmentedButton(
+                        selected = selectedMode == mode,
+                        onClick = { onSelectMode(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = PatrolThemeMode.entries.size
+                        ),
+                        icon = {
+                            SegmentedButtonDefaults.Icon(active = selectedMode == mode) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("theme_mode_chip_${mode.code}")
+                    ) {
+                        Text(
+                            text = mode.label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
                 }

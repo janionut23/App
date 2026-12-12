@@ -57,7 +57,7 @@ object SafeguardingChecklistCatalog {
         SafeguardingChecklistItem(
             id = "da_2",
             scenario = SafeguardingScenarioType.DOMESTIC_ABUSE,
-            title = "Check immediate risk, children & DASH/DARA indicators",
+            title = "Check immediate risk, children & DARA indicators",
             guidance = "Verify non-fatal strangulation, coercive control, stalking, or children present in the household and capture on body-worn video."
         ),
         SafeguardingChecklistItem(
@@ -76,7 +76,7 @@ object SafeguardingChecklistCatalog {
             id = "da_5",
             scenario = SafeguardingScenarioType.DOMESTIC_ABUSE,
             title = "Record signposting & safeguarding action in PNB",
-            guidance = "Log non-identifying helpline signposting and DASH/PPN submission reference before clearing the scene."
+            guidance = "Log non-identifying helpline signposting and DARA/PPN submission reference before clearing the scene."
         ),
 
         // Mental Health Crisis & S136

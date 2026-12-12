@@ -499,7 +499,7 @@ internal object HelplineContactProcessSeedsExtra {
             "Call 020 3866 4107 (Weekday Hours)",
             "Paladin National Stalking Advocacy intake desk covering England & Wales.",
             "High-Risk Stalking Assessment",
-            "Independent Stalking Advocacy Caseworkers (ISACs) evaluate escalation, fixation, surveillance, and DASH risk factors.",
+            "Independent Stalking Advocacy Caseworkers (ISACs) evaluate escalation, fixation, surveillance, and DARA risk factors.",
             "Multi-Agency Safety & SPO Planning",
             "Advocates coordinate with police OICs on Stalking Protection Orders (SPOs), bail conditions, and victim safety plans.",
             "Officer Tip: Escalate High-Risk Stalking",

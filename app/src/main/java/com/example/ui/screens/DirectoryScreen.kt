@@ -192,51 +192,9 @@ fun DirectoryScreen(
                 )
             }
 
-            // UK Nation & County Filter Strip
-            item(key = "region_county_filters") {
+            // County Picker Bar
+            item(key = "county_picker_filter") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "UK Nation & County",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 2.dp)
-                    )
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item(key = "all_regions") {
-                            FilterChip(
-                                selected = state.showAllRegions && state.activeCounty == null,
-                                onClick = onSelectAllRegions,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("region_chip_ALL"),
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Public,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                label = { Text(stringResource(R.string.all_regions)) }
-                            )
-                        }
-                        items(HelplineRegion.entries, key = { it.code }) { region ->
-                            val selected = !state.showAllRegions &&
-                                state.activeCounty == null &&
-                                state.activeRegion == region
-                            FilterChip(
-                                selected = selected,
-                                onClick = { onSelectRegion(region) },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("region_chip_${region.code}"),
-                                label = { Text(region.displayName) }
-                            )
-                        }
-                    }
-
-                    // County Picker Bar
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -287,7 +245,7 @@ fun DirectoryScreen(
                                     Text(
                                         text = state.activeCounty?.let {
                                             "County: ${it.displayName}"
-                                        } ?: "Select County (All UK Counties)",
+                                        } ?: "Select County (All UK)",
                                         style = MaterialTheme.typography.labelLarge,
                                         color = if (state.activeCounty != null) {
                                             MaterialTheme.colorScheme.onPrimaryContainer
@@ -328,55 +286,6 @@ fun DirectoryScreen(
                                     .minimumInteractiveComponentSize()
                                     .testTag("local_county_only_chip"),
                                 label = { Text("Local Only") }
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Live Open Now & Scene Triage Chips
-            item(key = "shift_scene_triage") {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Shift Hours & Scene Triage",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 2.dp)
-                    )
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item(key = "open_now_chip") {
-                            FilterChip(
-                                selected = state.openNowOnly,
-                                onClick = onToggleOpenNow,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("open_now_filter_chip"),
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Schedule,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                label = { Text("Open Now (${state.openNowCount})") },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    selectedLeadingIconColor = MaterialTheme.colorScheme.primary
-                                )
-                            )
-                        }
-                        items(SceneTriageFilter.entries, key = { it.name }) { scene ->
-                            val selected = state.selectedSceneFilter == scene
-                            FilterChip(
-                                selected = selected,
-                                onClick = { onSelectSceneFilter(scene) },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("scene_chip_${scene.name}"),
-                                label = { Text(scene.label) }
                             )
                         }
                     }

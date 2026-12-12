@@ -226,13 +226,13 @@ fun InfoScreen(
                         }
 
                         Text(
-                            text = "PocketBeacon is created to help all Police officers access verified UK support helpline information quickly while on duty, even in areas with poor or no mobile reception.",
+                            text = "PocketBeacon is an operational frontline aide-memoire built to help UK Police officers rapidly access verified support services, safeguarding checklists, and victim handoff workflows while on duty—especially in areas with poor or no mobile reception.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
 
                         Text(
-                            text = "Whether signposting victims of domestic or sexual abuse, supporting someone in mental health crisis, safeguarding young people, or connecting members of the public with housing, addiction, legal, or bereavement charities, PocketBeacon puts national and county-level UK organisations at your fingertips in seconds.",
+                            text = "From signposting victims of domestic abuse or stalking and navigating acute mental health crises to safeguarding vulnerable children or elderly adults, PocketBeacon equips frontline officers with verified national and county-level UK organisations and tactical triage tools in seconds.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -278,10 +278,12 @@ fun InfoScreen(
                 }
             }
 
-            // Field Highlights Card
+            // Field Highlights & Operational Capabilities Card
             item(key = "info_features") {
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("info_features_card"),
                     shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -290,35 +292,64 @@ fun InfoScreen(
                         modifier = Modifier.padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text(
-                            text = "Built for Quick Access on Patrol",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocalPolice,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(
+                                text = "Operational Capabilities",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        FeatureGuideRow(
+                            icon = Icons.Rounded.OfflineBolt,
+                            title = "Zero-Reception UK Helpline Directory",
+                            description = "Over 35 verified UK charities across England, Wales, Scotland, and Northern Ireland with county-level triage, working 100% offline without cell reception."
                         )
 
                         FeatureGuideRow(
-                            icon = Icons.Rounded.LocationOn,
-                            title = "UK Nations & Every County",
-                            description = "Filter instantly by England, Scotland, Wales, Northern Ireland, or any individual UK county and issue type."
+                            icon = Icons.Rounded.LocalPolice,
+                            title = "Frontline Officer Contact Protocols",
+                            description = "Step-by-step guidance on caller eligibility, what to expect on the phone, IDVA/ISAC specialist referrals, and out-of-hours handover arrangements."
+                        )
+
+                        FeatureGuideRow(
+                            icon = Icons.Rounded.Shield,
+                            title = "On-Scene Safeguarding & DARA Checklists",
+                            description = "Session-only prompt cards for Domestic Abuse (DARA), Stalking, Child Protection, Vulnerable Adults, and Hate Crime—ensuring key signs are covered with zero case data stored."
                         )
 
                         FeatureGuideRow(
                             icon = Icons.Rounded.QrCode2,
-                            title = stringResource(R.string.info_feature_qr_print_title),
-                            description = stringResource(R.string.info_feature_qr_print_desc)
+                            title = "Victim Handoff Packs & Silent Signposting",
+                            description = "Discreet digital signposting with scan-and-go QR codes, safe SMS summaries, clipboard export, the 55 Silent Emergency Call guide, and 14 victim language translation cards."
                         )
 
                         FeatureGuideRow(
-                            icon = Icons.Rounded.OfflineBolt,
-                            title = "100% Offline & Personal Contacts",
-                            description = "All helpline numbers, guidance notes, and QR generation work offline, with space in Saved for your own local contacts."
+                            icon = Icons.Rounded.Lock,
+                            title = "Duty Shift Notes & Signposting Log",
+                            description = "Local on-shift tracking to log helplines provided and DARA/PPN references for duty debriefs—designed strictly privacy-first with zero personal victim details."
                         )
 
                         FeatureGuideRow(
-                            icon = Icons.AutoMirrored.Rounded.FactCheck,
-                            title = "On-Scene Safeguarding Checklists",
-                            description = "Session-only frontline aide-memoire cards for Domestic Abuse, Mental Health S136, Child Safeguarding, and Exploitation—zero case data stored."
+                            icon = Icons.Rounded.DarkMode,
+                            title = "Tactical Patrol Display Modes",
+                            description = "Tailored for operational duty: Standard Day, High-Contrast Night Patrol, and Tactical Red-Light Night Vision to preserve dark adaptation on nocturnal scenes."
+                        )
+
+                        FeatureGuideRow(
+                            icon = Icons.Rounded.SystemUpdate,
+                            title = "Direct Verified In-App Updates",
+                            description = "Check releases directly from GitHub, track download progress, verify SHA-256 integrity checksums, and install updates with built-in diagnostics."
                         )
 
                         FilledTonalButton(

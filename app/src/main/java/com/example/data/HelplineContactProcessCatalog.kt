@@ -131,7 +131,7 @@ object HelplineContactProcessCatalog {
                 officerTipStep = ContactProcessStep(
                     number = 4,
                     title = "Officer Tip: Safe Callback & MARAC",
-                    description = "Record a safe contact number/window away from the perpetrator, capture explicit referral consent, and note DASH risk or MARAC links."
+                    description = "Record a safe contact number/window away from the perpetrator, capture explicit referral consent, and note DARA risk or MARAC links."
                 )
             }
             ServiceType.MENS_SUPPORT -> {

@@ -41,7 +41,7 @@ internal object HelplineSeedDataExtra {
             subRegion = "England & Wales (High-Risk ISAC)",
             serviceType = ServiceType.DOMESTIC_ABUSE.name,
             summary = "Independent Stalking Advocacy Caseworkers (ISACs) supporting high-risk victims of stalking and fixation.",
-            whatToExpect = "Eligibility: High-risk stalking victims in England & Wales (self-referral or police/DASH high-risk referral). Coordinates safety planning, evidence logs, and SPO/criminal justice advocacy.",
+            whatToExpect = "Eligibility: High-risk stalking victims in England & Wales (self-referral or police/DARA high-risk referral). Coordinates safety planning, evidence logs, and SPO/criminal justice advocacy.",
             availability = "Mon–Wed & Fri 9am–3pm, Thu 10am–5pm",
             languages = "English",
             websiteUrl = "https://www.paladinservice.co.uk"

@@ -317,26 +317,28 @@ fun BeaconLineApp(
                         }
                     },
                     actions = {
-                        IconButton(
-                            onClick = {
-                                val nextMode = if (isNightPatrolActive) {
-                                    PatrolThemeMode.LIGHT
-                                } else {
-                                    PatrolThemeMode.DARK
-                                }
-                                viewModel.setPatrolThemeMode(nextMode)
-                            },
-                            modifier = Modifier.testTag("header_night_patrol_button")
-                        ) {
-                            Icon(
-                                imageVector = if (isNightPatrolActive) {
-                                    Icons.Rounded.LightMode
-                                } else {
-                                    Icons.Rounded.DarkMode
+                        if (currentDestination?.route != Routes.DIRECTORY) {
+                            IconButton(
+                                onClick = {
+                                    val nextMode = if (isNightPatrolActive) {
+                                        PatrolThemeMode.LIGHT
+                                    } else {
+                                        PatrolThemeMode.DARK
+                                    }
+                                    viewModel.setPatrolThemeMode(nextMode)
                                 },
-                                contentDescription = stringResource(R.string.cd_toggle_night_patrol),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                                modifier = Modifier.testTag("header_night_patrol_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (isNightPatrolActive) {
+                                        Icons.Rounded.LightMode
+                                    } else {
+                                        Icons.Rounded.DarkMode
+                                    },
+                                    contentDescription = stringResource(R.string.cd_toggle_night_patrol),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                         IconButton(
                             onClick = { viewModel.openSafeguardingSheet() },

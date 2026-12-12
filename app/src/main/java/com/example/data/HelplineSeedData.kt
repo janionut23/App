@@ -2,7 +2,9 @@ package com.example.data
 
 object HelplineSeedData {
     fun getAllSeededHelplines(): List<HelplineEntity> =
-        nationalAndNationWideHelplines() + UkCountySeedData.getCountySpecificHelplines()
+        nationalAndNationWideHelplines() +
+            HelplineSeedDataExtra.getExpandedUkCharities() +
+            UkCountySeedData.getCountySpecificHelplines()
 
     private fun nationalAndNationWideHelplines(): List<HelplineEntity> = listOf(
         // ==================== SUICIDE & MENTAL HEALTH ====================

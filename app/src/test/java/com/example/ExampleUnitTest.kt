@@ -387,4 +387,28 @@ class ExampleUnitTest {
         assertTrue(AppUpdateClient.isRemoteReleaseNewer(tagOnlyRelease, currentVersionCode = 1, currentVersionName = "1.0"))
         assertFalse(AppUpdateClient.isRemoteReleaseNewer(tagOnlyRelease, currentVersionCode = 1, currentVersionName = "1.1"))
     }
+
+    @Test
+    fun expandedUkCharities_areUniqueAndHaveFourStepGuides() {
+        val seeded = HelplineSeedData.getAllSeededHelplines()
+        val seedKeys = seeded.mapNotNull { it.seedKey }
+        assertEquals("Expected unique seedKeys across all seeded charities", seedKeys.size, seedKeys.toSet().size)
+        assertTrue("Expected at least 120 seeded UK charities, got ${seeded.size}", seeded.size >= 120)
+
+        val newKeys = listOf(
+            "uk_tell_mama", "uk_cst", "uk_paladin", "uk_revenge_porn",
+            "uk_napac", "uk_jewish_womens_aid", "scot_victim_support",
+            "uk_brake", "uk_roadpeace", "uk_child_bereavement", "uk_winstons_wish",
+            "uk_sobs", "uk_lullaby_trust", "uk_rethink", "uk_bipolar_uk",
+            "uk_anxiety_uk", "uk_no_panic", "uk_bhf_heart", "uk_stroke_assoc",
+            "uk_epilepsy_action"
+        )
+        newKeys.forEach { key ->
+            val entity = seeded.firstOrNull { it.seedKey == key }
+            assertNotNull("Missing expanded seedKey $key", entity)
+            val steps = HelplineContactProcessCatalog.resolveSteps(entity!!)
+            assertEquals("Expected 4 steps for $key", 4, steps.size)
+            assertTrue("Expected officer tip on step 4 for $key", steps[3].isOfficerTip)
+        }
+    }
 }

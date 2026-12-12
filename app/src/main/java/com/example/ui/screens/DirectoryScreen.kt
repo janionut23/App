@@ -141,25 +141,6 @@ fun DirectoryScreen(
                 )
             }
 
-            // Dismissible GitHub Release APK Update Banner
-            item(key = "app_update_banner") {
-                val bannerRelease = state.availableUpdateBanner
-                AnimatedVisibility(
-                    visible = bannerRelease != null,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    bannerRelease?.let { release ->
-                        DirectoryUpdateBanner(
-                            release = release,
-                            onViewDetails = { onOpenUpdateDetails(release) },
-                            onDownloadApk = { onDownloadUpdate(release) },
-                            onDismiss = onDismissUpdateBanner
-                        )
-                    }
-                }
-            }
-
             // Search Input
             item(key = "search_bar") {
                 OutlinedTextField(
@@ -553,6 +534,25 @@ fun DirectoryScreen(
                         onTogglePack = { onToggleHandoffPack(helpline) },
                         modifier = Modifier.animateItem()
                     )
+                }
+            }
+
+            // Dismissible GitHub Release APK Update Banner at bottom of directory feed
+            item(key = "app_update_banner") {
+                val bannerRelease = state.availableUpdateBanner
+                AnimatedVisibility(
+                    visible = bannerRelease != null,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    bannerRelease?.let { release ->
+                        DirectoryUpdateBanner(
+                            release = release,
+                            onViewDetails = { onOpenUpdateDetails(release) },
+                            onDownloadApk = { onDownloadUpdate(release) },
+                            onDismiss = onDismissUpdateBanner
+                        )
+                    }
                 }
             }
 

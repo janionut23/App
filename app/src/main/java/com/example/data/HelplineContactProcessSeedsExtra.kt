@@ -474,6 +474,206 @@ internal object HelplineContactProcessSeedsExtra {
             "Graduates receive bespoke mental-resilience coaching, dedicated mentors, and guaranteed work-experience interviews.",
             "Officer Tip: Diversion & Prison Cohort Link",
             "Effective for young adult repeat offenders motivated to break cycles—coordinate referrals through Probation, Prison OMU, or YJS."
+        ),
+        "uk_tell_mama" to steps(
+            "Call 0800 456 1226 or SMS 0115 707 0007",
+            "Freephone anti-Muslim hate incident helpline (Mon–Fri 9am–6pm) plus 24/7 online/WhatsApp intake.",
+            "Hate Incident & Impact Recording",
+            "Caseworkers document street abuse, mosque vandalism, or online threats empathetically in the caller's preferred language.",
+            "Advocacy, Safety & Third-Party Reporting",
+            "Offers emotional support, digital safety advice, and—only with consent—liaison with local police hate-crime teams.",
+            "Officer Tip: Reassure Fearful Witnesses",
+            "Victims reluctant to speak directly to police often trust Tell MAMA as a bridge; provide the crime reference if already reported."
+        ),
+        "uk_cst" to steps(
+            "Call 0800 032 3263 (24/7 Emergency Line)",
+            "24-hour CST national security and antisemitism incident control room.",
+            "Immediate Threat & Evidence Triage",
+            "CST duty officers assess live communal or individual safety risks and log CCTV, screenshots, or vehicle details.",
+            "Security Support & Police Coordination",
+            "CST works directly with local police forces and synagogue/school security while providing victim reassurance.",
+            "Officer Tip: Flag Communal Sites Early",
+            "CST maintains a 24/7 information-sharing link with UK police—encourage callers to log both with police (999/101) and CST."
+        ),
+        "uk_paladin" to steps(
+            "Call 020 3866 4107 (Weekday Hours)",
+            "Paladin National Stalking Advocacy intake desk covering England & Wales.",
+            "High-Risk Stalking Assessment",
+            "Independent Stalking Advocacy Caseworkers (ISACs) evaluate escalation, fixation, surveillance, and DASH risk factors.",
+            "Multi-Agency Safety & SPO Planning",
+            "Advocates coordinate with police OICs on Stalking Protection Orders (SPOs), bail conditions, and victim safety plans.",
+            "Officer Tip: Escalate High-Risk Stalking",
+            "Consider a Paladin ISAC referral alongside a Stalking Protection Order whenever stalking involves persistent fixation or prior breaches."
+        ),
+        "uk_revenge_porn" to steps(
+            "Call 0345 6000 459 (Mon–Fri 10am–4pm)",
+            "Confidential UK Helpline for adult victims (18+) facing non-consensual intimate image sharing or sextortion.",
+            "Platform Preservation & Harm Assessment",
+            "Practitioners guide victims on capturing safe URLs/screenshots without spreading images further and check suicide/self-harm risk.",
+            "Rapid Takedown & Hash-Blocking",
+            "Helpline staff trigger direct partner takedowns and StopNCII hash-blocking across major social and adult platforms.",
+            "Officer Tip: Preserve URLs Before Takedown",
+            "Remind victims to screenshot threats/handles safely, and remember intimate image sharing & threats to share are criminal offences regardless of victim age."
+        ),
+        "uk_napac" to steps(
+            "Call 0808 801 0331 (Mon–Thu 10am–9pm, Fri 10am–6pm)",
+            "Freephone national support line dedicated to adult survivors of any form of childhood abuse.",
+            "Trauma-Informed Confidential Listening",
+            "Support staff listen calmly without requiring graphic details, report dates, or formal police disclosures.",
+            "Local Counselling & Peer Group Signposting",
+            "Callers receive vetted referrals to specialist adult-survivor counselling and NAPAC peer groups.",
+            "Officer Tip: Non-Recent Abuse Disclosures",
+            "Ideal when an adult discloses historic childhood abuse on an unrelated callout; explain they can speak to NAPAC while deciding on formal reporting."
+        ),
+        "uk_jewish_womens_aid" to steps(
+            "Call 0808 801 0500 (Mon–Thu 9:30am–9:30pm)",
+            "Freephone specialist helpline for Jewish women and girls affected by domestic or sexual abuse.",
+            "Faith & Community Safety Check",
+            "Trained female advisers understand communal barriers, family pressure, and religious divorce (Get) coercion.",
+            "Specialist IDVA & Refuge Advocacy",
+            "Provides dedicated IDVAs, counselling, children's workers, and culturally safe refuge referrals.",
+            "Officer Tip: Recognise Coercive Barriers",
+            "Community stigma or religious marriage coercion can stop victims seeking generic shelters—offer JWA alongside standard MARAC/IDVA pathways."
+        ),
+        "scot_victim_support" to steps(
+            "Call 0800 160 1985 (Mon–Fri 8am–8pm, Sat 9am–1pm)",
+            "Freephone Victim Support Scotland helpline covering every Scottish local authority area.",
+            "Independent Crime Impact Triage",
+            "Trained advisers check immediate emotional wellbeing, home security worries, and court witness concerns.",
+            "Court Advocacy & Victim Care Fund",
+            "Links callers with local Scottish support teams, court familiarisation visits, and emergency practical grants.",
+            "Officer Tip: Police Scotland Opt-In Referral",
+            "Confirm consent on your Victim Care referral and leave this freephone slip for witnesses awaiting Sheriff or High Court dates."
+        ),
+        "uk_brake" to steps(
+            "Call 0808 8000 401 (Mon–Fri 10am–4pm)",
+            "Freephone National Road Victim Service covering fatal and serious-injury road collisions UK-wide.",
+            "Dedicated Road-Crash Caseworker",
+            "Specialists allocate a dedicated caseworker to guide grieving families or injured survivors step by step.",
+            "Inquest, Forensic & Financial Signposting",
+            "Provides clear booklets on post-mortems, crash investigations, criminal trials, and bereavement benefits.",
+            "Officer Tip: Ideal Collision & FLO Handout",
+            "Essential alongside Family Liaison Officer (FLO) packs after fatal or life-changing RTCs; families can call independently at their own pace."
+        ),
+        "uk_roadpeace" to steps(
+            "Call 0800 160 1069 (Mon–Fri 10am–4pm)",
+            "Freephone helpline run by RoadPeace for people injured or bereaved in UK road crashes.",
+            "Peer Bereavement Listening",
+            "Volunteers—many personally bereaved by road collisions—provide empathetic, unhurried emotional support.",
+            "Justice Rights & Befriender Matching",
+            "Explains coroner inquests, CPS charging timelines, and matches families with trained peer befrienders.",
+            "Officer Tip: Ongoing Post-RTC Support",
+            "Useful weeks or months after a serious collision when initial shock lifts and families have detailed questions about court or inquest timelines."
+        ),
+        "uk_child_bereavement" to steps(
+            "Call 0800 02 888 40 (Mon–Fri 9am–5pm)",
+            "Freephone UK helpline for families grieving a baby or child, or adults supporting bereaved children.",
+            "Specialist Bereavement Practitioner Call",
+            "Trained practitioners help parents handle acute grief, shock, and questions from surviving siblings.",
+            "Ongoing Family & Sibling Support",
+            "Arranges local or video family bereavement sessions and school/employer grief guidance.",
+            "Officer Tip: Professional Advice Line Too",
+            "Officers themselves can also ring this number for guidance on supporting bereaved parents or children sensitively after a traumatic death."
+        ),
+        "uk_winstons_wish" to steps(
+            "Call 08088 020 021 (Mon–Fri 8am–8pm)",
+            "Freephone helpline dedicated to bereaved children and young people up to age 25.",
+            "Age-Appropriate Grief Guidance",
+            "Practitioners advise parents, carers, or young people on explaining sudden, violent, or unexpected death honestly.",
+            "Digital Chat, Groups & Therapeutic Packs",
+            "Provides memory-box resources, youth online chat, and referrals for structured trauma-bereavement work.",
+            "Officer Tip: Sudden Deaths With Children at Home",
+            "Include this card whenever children or teenagers lose a parent or sibling at an attended incident."
+        ),
+        "uk_sobs" to steps(
+            "Call 0300 111 5065 (Daily 9am–7pm)",
+            "Survivors of Bereavement by Suicide national support line open seven days a week.",
+            "Safe Peer-Led Conversation",
+            "Answered by volunteers who have personally experienced suicide loss—no stigma, clinical jargon, or time pressure.",
+            "Local & Online Peer Groups",
+            "Connects adults (18+) to local SOBS peer groups across UK counties and moderated community forums.",
+            "Officer Tip: Crucial After Suicide Attendance",
+            "Leave this number gently with bereaved adults/next of kin after attending a suicide; family guilt and isolation often peak days later."
+        ),
+        "uk_lullaby_trust" to steps(
+            "Call 0808 802 6868 (Mon–Fri 10am–2pm, Sat–Sun 6pm–10pm)",
+            "Freephone Bereavement Support line for anyone affected by sudden unexpected death in infancy (SUDI/SIDS).",
+            "Compassionate Infant-Loss Listening",
+            "Bereavement advisers—many bereaved parents themselves—offer calm support during devastating shock.",
+            "Befriending & Post-Mortem Explanation",
+            "Provides peer befrienders, sibling grief guides, and clear plain-English notes on multi-agency child death reviews.",
+            "Officer Tip: Mandatory SUDI Signpost",
+            "Always offer The Lullaby Trust bereavement slip (separate from the safety line) alongside paediatric/coroner liaison leaflets after sudden infant death."
+        ),
+        "uk_rethink" to steps(
+            "Call 0808 801 0525 (Mon–Fri 9:30am–4pm)",
+            "Freephone Rethink Mental Illness Advice Line for adults and carers across England.",
+            "Mental Health Rights & Care Triage",
+            "Specialist advisers explain Mental Health Act sections (s2, s3, s136), CTOs, CMHT complaints, and carer rights.",
+            "Care Navigation & Advocacy Links",
+            "Sends clear written action summaries covering housing, PIP/benefits, and local NHS crisis team contacts.",
+            "Officer Tip: Helpful for Frustrated Carers",
+            "Give to families confused by Mental Health Act detention rules or struggling to navigate community mental health referrals."
+        ),
+        "uk_bipolar_uk" to steps(
+            "Call 0333 323 3880 (Mon–Fri 9am–5pm)",
+            "National Bipolar UK advice line supporting individuals and families affected by mania, hypomania, or depression.",
+            "Mood-Episode & Safety Planning",
+            "Advisers discuss warning signs, relapse prevention plans, and non-confrontational family communication.",
+            "Peer Groups & Online eCommunity",
+            "Signposts free UK-wide peer support groups, mood trackers, and moderated online forums.",
+            "Officer Tip: Useful Post-Episode Follow-Up",
+            "During non-violent manic/behavioural callouts where no s136 detention is needed, share this card with calm family members."
+        ),
+        "uk_anxiety_uk" to steps(
+            "Call 03444 775 774 or Text 07537 416905",
+            "Weekday helpline and text line (Mon–Fri 9:30am–5:30pm) for acute anxiety, panic, and phobias.",
+            "Calming Anxiety Triage",
+            "Advisers talk through immediate grounding techniques and clarify triggers without rushing the caller.",
+            "Guided Therapy & Coping Resources",
+            "Connects callers to low-cost CBT, compassion-focused therapy, and practical anxiety self-help toolkits.",
+            "Officer Tip: De-Escalation Follow-Up",
+            "Handy for callers experiencing severe panic attacks or health anxiety once medical emergencies have been ruled out."
+        ),
+        "uk_no_panic" to steps(
+            "Call 0300 772 9844 (Daily 10am–10pm)",
+            "Volunteer helpline open daily—plus a 24/7 recorded panic-recovery breathing line on 01952 680835.",
+            "Immediate Panic Grounding",
+            "Trained volunteers guide slow breathing and cognitive grounding until acute panic symptoms subside.",
+            "One-to-One Recovery Mentoring",
+            "Offers structured phone recovery groups and step-by-step desensitisation coaching for agoraphobia and OCD.",
+            "Officer Tip: 24/7 Calming Recording",
+            "The 01952 680835 line runs 24/7 with calm breathing instructions—useful late at night when someone is hyperventilating from panic."
+        ),
+        "uk_bhf_heart" to steps(
+            "Call 0808 802 1234 (Mon–Fri 9am–5pm)",
+            "Freephone British Heart Foundation line answered directly by experienced cardiac nurses.",
+            "Nurse-Led Symptom & Diagnosis Review",
+            "Nurses explain cardiac medication, pacemaker alerts, heart failure plans, and post-hospital recovery safely.",
+            "Tailored Cardiac Care Plan Advice",
+            "Helps callers prepare specific questions for their GP or cardiology clinic without unnecessary A&E anxiety.",
+            "Officer Tip: Non-Emergency Follow-Up Only",
+            "Always request 999 ambulance response for active chest pain, collapse, or breathlessness; use BHF for post-discharge questions."
+        ),
+        "uk_stroke_assoc" to steps(
+            "Call 0303 3033 100 (Mon–Fri 9am–5pm, Sat 10am–1pm)",
+            "Stroke Association helpline supporting stroke survivors, carers, and worried relatives across the UK.",
+            "Post-Stroke Recovery & Fatigue Check",
+            "Advisers listen patiently—trained to support callers with aphasia or speech/memory difficulties after a stroke.",
+            "Local Support Groups & Carer Help",
+            "Links families with local Stroke Association coordinators, benefits checks, and communication aids.",
+            "Officer Tip: Speech Difficulties May Mimic Intoxication",
+            "If FAST symptoms (Face/Arms/Speech) appear acutely, call 999 immediately; give this slip for longer-term post-stroke welfare support."
+        ),
+        "uk_epilepsy_action" to steps(
+            "Call 0808 800 5050 (Mon–Fri 8:30am–5pm)",
+            "Freephone Epilepsy Action advice line for people with epilepsy, witnesses, and family carers.",
+            "Seizure Safety & Medication Questions",
+            "Trained advisers explain post-ictal confusion, seizure triggers, and DVLA/workplace rules clearly.",
+            "Epilepsy Nurse & Carer Signposting",
+            "Connects callers with specialist epilepsy nurse clinics, medical alert ID advice, and local peer groups.",
+            "Officer Tip: Post-Ictal Confusion Check",
+            "Confusion or wandering immediately after a seizure can be mistaken for intoxication or disorder—check for medical ID and offer this helpline after welfare check."
         )
     )
 }

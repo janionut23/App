@@ -18,10 +18,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.LocalPolice
 import androidx.compose.material.icons.rounded.LocationOn
@@ -255,8 +253,6 @@ fun InfoScreen(
                         )
 
                         CreditPersonRow(
-                            icon = Icons.Rounded.Code,
-                            badge = stringResource(R.string.info_creator_badge),
                             name = stringResource(R.string.info_creator_jan_name),
                             description = stringResource(R.string.info_creator_jan_desc),
                             modifier = Modifier.testTag("info_creator_jan")
@@ -265,8 +261,6 @@ fun InfoScreen(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                         CreditPersonRow(
-                            icon = Icons.AutoMirrored.Rounded.FactCheck,
-                            badge = stringResource(R.string.info_creator_badge),
                             name = stringResource(R.string.info_creator_ethan_name),
                             description = stringResource(R.string.info_creator_ethan_desc),
                             modifier = Modifier.testTag("info_creator_ethan")
@@ -589,55 +583,25 @@ private data class QuadTuple<A, B, C, D>(val first: A, val second: B, val third:
 
 @Composable
 private fun CreditPersonRow(
-    icon: ImageVector,
-    badge: String,
     name: String,
     description: String,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier
-                    .padding(10.dp)
-                    .size(22.dp)
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = RoundedCornerShape(6.dp)
-            ) {
-                Text(
-                    text = badge,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                )
-            }
-            Text(
-                text = name,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            text = name,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

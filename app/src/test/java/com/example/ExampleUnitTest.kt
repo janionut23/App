@@ -1,5 +1,7 @@
 package com.example
 
+import android.content.pm.PackageInstaller
+import com.example.data.ApkUpdateDiagnostics
 import com.example.data.AppUpdateClient
 import com.example.data.AvailabilityStatusKind
 import com.example.data.CharityAvailabilityEvaluator
@@ -513,5 +515,93 @@ class ExampleUnitTest {
             assertTrue(msg.contains(item.phoneNumber))
             assertTrue(msg.contains(item.smsNumber!!))
         }
+    }
+
+    @Test
+    fun apkUpdateDiagnostics_and_apiAssetParsing_workAccurately() {
+        val releaseJson = """
+            {
+              "tag_name": "v1.5",
+              "name": "PocketBeacon v1.5",
+              "html_url": "https://github.com/janionut23/App/releases/tag/v1.5",
+              "body": "[build:12]",
+              "assets": [
+                {
+                  "name": "PocketBeacon.apk",
+                  "url": "https://api.github.com/repos/janionut23/App/releases/assets/987654",
+                  "browser_download_url": "https://github.com/janionut23/App/releases/download/v1.5/PocketBeacon.apk"
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = AppUpdateClient.parseLatestReleaseJson(releaseJson, "janionut23/App")
+        assertEquals(
+            "https://api.github.com/repos/janionut23/App/releases/assets/987654",
+            parsed.apiAssetUrl
+        )
+        assertEquals(
+            "https://github.com/janionut23/App/releases/download/v1.5/PocketBeacon.apk",
+            parsed.apkDownloadUrl
+        )
+
+        assertTrue(ApkUpdateDiagnostics.isZipApkHeader(byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0x14)))
+        assertFalse(ApkUpdateDiagnostics.isZipApkHeader("<!DOCTYPE html>".toByteArray()))
+        assertFalse(ApkUpdateDiagnostics.isZipApkHeader(byteArrayOf(0x50, 0x4B)))
+
+        val certA = ApkUpdateDiagnostics.formatShortSha256Fingerprint("key-a".toByteArray())
+        val certB = ApkUpdateDiagnostics.formatShortSha256Fingerprint("key-b".toByteArray())
+        assertTrue(certA.contains(":"))
+        assertFalse(certA == certB)
+
+        val validOutcome = ApkUpdateDiagnostics.evaluateCompatibility(
+            installedPackageName = "com.aistudio.beaconline.rkpwzm",
+            installedVersionCode = 5L,
+            installedCertFingerprints = setOf(certA),
+            isValidApkArchive = true,
+            downloadedPackageName = "com.aistudio.beaconline.rkpwzm",
+            downloadedVersionCode = 6L,
+            downloadedCertFingerprints = setOf(certA)
+        )
+        assertTrue(validOutcome.packageNameMatches)
+        assertTrue(validOutcome.signaturesMatch)
+        assertFalse(validOutcome.isVersionDowngrade)
+        assertEquals(null, validOutcome.blockerSummary)
+
+        val mismatchOutcome = ApkUpdateDiagnostics.evaluateCompatibility(
+            installedPackageName = "com.aistudio.beaconline.rkpwzm",
+            installedVersionCode = 5L,
+            installedCertFingerprints = setOf(certA),
+            isValidApkArchive = true,
+            downloadedPackageName = "com.aistudio.beaconline.rkpwzm",
+            downloadedVersionCode = 6L,
+            downloadedCertFingerprints = setOf(certB)
+        )
+        assertFalse(mismatchOutcome.signaturesMatch)
+        assertTrue(mismatchOutcome.blockerSummary!!.contains("Signing certificate mismatch"))
+
+        val downgradeOutcome = ApkUpdateDiagnostics.evaluateCompatibility(
+            installedPackageName = "com.aistudio.beaconline.rkpwzm",
+            installedVersionCode = 6L,
+            installedCertFingerprints = setOf(certA),
+            isValidApkArchive = true,
+            downloadedPackageName = "com.aistudio.beaconline.rkpwzm",
+            downloadedVersionCode = 4L,
+            downloadedCertFingerprints = setOf(certA)
+        )
+        assertTrue(downgradeOutcome.isVersionDowngrade)
+        assertTrue(downgradeOutcome.blockerSummary!!.contains("downgrade", ignoreCase = true))
+
+        assertTrue(
+            ApkUpdateDiagnostics.mapPackageInstallerStatus(
+                PackageInstaller.STATUS_FAILURE_CONFLICT,
+                "INSTALL_FAILED_UPDATE_INCOMPATIBLE"
+            ).contains("Signing certificate mismatch")
+        )
+        assertTrue(
+            ApkUpdateDiagnostics.mapPackageInstallerStatus(
+                PackageInstaller.STATUS_FAILURE_INVALID,
+                "INSTALL_FAILED_VERSION_DOWNGRADE"
+            ).contains("downgrade", ignoreCase = true)
+        )
     }
 }

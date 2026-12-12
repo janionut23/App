@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
+import com.example.data.ApkUpdateDiagnostics
+import com.example.data.ApkUpdateInstallEvents
 import com.example.data.AppReleaseInfo
 import com.example.data.AppUpdateCheckStatus
 import com.example.data.AppUpdateClient
@@ -15,6 +17,7 @@ import com.example.data.HelplineRegion
 import com.example.data.HelplineRepository
 import com.example.data.ImportCharityDraft
 import com.example.data.ImportSourceFormat
+import com.example.data.InstallSessionEvent
 import com.example.data.OpenStatusState
 import com.example.data.PatrolThemeMode
 import com.example.data.RegionPreferencesRepository
@@ -24,6 +27,10 @@ import com.example.data.SafeguardingScenarioType
 import com.example.data.SceneTriageFilter
 import com.example.data.ServiceType
 import com.example.data.UkCounty
+import com.example.ui.components.ApkInstallUiState
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -83,7 +90,8 @@ data class BeaconUiState(
     val showUpdateRepoDialog: Boolean = false,
     val patrolThemeMode: PatrolThemeMode = PatrolThemeMode.SYSTEM,
     val showSafeguardingSheet: Boolean = false,
-    val checkedChecklistIds: Set<String> = emptySet()
+    val checkedChecklistIds: Set<String> = emptySet(),
+    val apkInstallState: ApkInstallUiState = ApkInstallUiState.Idle
 )
 
 private data class FilterParams(
@@ -151,8 +159,17 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
     private val appUpdateStatus = MutableStateFlow<AppUpdateCheckStatus>(AppUpdateCheckStatus.Idle)
     private val selectedReleaseForDialog = MutableStateFlow<AppReleaseInfo?>(null)
     private val showUpdateRepoDialog = MutableStateFlow(false)
+    private data class PatrolToolsSnapshot(
+        val themeMode: PatrolThemeMode,
+        val showSafeguarding: Boolean,
+        val checkedIds: Set<String>,
+        val apkInstallState: ApkInstallUiState
+    )
+
     private val showSafeguardingSheet = MutableStateFlow(false)
     private val checkedChecklistIds = MutableStateFlow<Set<String>>(emptySet())
+    private val apkInstallState = MutableStateFlow<ApkInstallUiState>(ApkInstallUiState.Idle)
+    private var apkDownloadJob: Job? = null
     private val minuteTicker = flow {
         while (true) {
             emit(System.currentTimeMillis() / 60_000L)
@@ -165,6 +182,42 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
             repository.ensureSeeded()
             isSeeded.value = true
             autoCheckForUpdatesIfEligible()
+        }
+        viewModelScope.launch {
+            ApkUpdateInstallEvents.events.collect { event ->
+                when (event) {
+                    is InstallSessionEvent.PendingUserAction -> Unit
+                    InstallSessionEvent.Success -> {
+                        val release = when (val cur = apkInstallState.value) {
+                            is ApkInstallUiState.Installing -> cur.release
+                            is ApkInstallUiState.ReadyToInstall -> cur.release
+                            else -> null
+                        }
+                        if (release != null) {
+                            apkInstallState.value = ApkInstallUiState.Success(release)
+                        }
+                    }
+                    is InstallSessionEvent.Failure -> {
+                        when (val cur = apkInstallState.value) {
+                            is ApkInstallUiState.Installing -> {
+                                apkInstallState.value = ApkInstallUiState.Error(
+                                    release = cur.release,
+                                    message = event.friendlyMessage,
+                                    report = cur.report
+                                )
+                            }
+                            is ApkInstallUiState.ReadyToInstall -> {
+                                apkInstallState.value = ApkInstallUiState.Error(
+                                    release = cur.release,
+                                    message = event.friendlyMessage,
+                                    report = cur.report
+                                )
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -282,9 +335,15 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
     private val patrolToolsFlow = combine(
         prefs.patrolThemeMode,
         showSafeguardingSheet,
-        checkedChecklistIds
-    ) { themeMode, showChecklists, checkedIds ->
-        Triple(themeMode, showChecklists, checkedIds)
+        checkedChecklistIds,
+        apkInstallState
+    ) { themeMode, showChecklists, checkedIds, installState ->
+        PatrolToolsSnapshot(
+            themeMode = themeMode,
+            showSafeguarding = showChecklists,
+            checkedIds = checkedIds,
+            apkInstallState = installState
+        )
     }
 
     val uiState: StateFlow<BeaconUiState> = combine(
@@ -424,9 +483,10 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
             availableUpdateBanner = bannerRelease,
             selectedReleaseForDialog = updateInfo.selectedRelease,
             showUpdateRepoDialog = updateInfo.showRepoDialog,
-            patrolThemeMode = patrolTools.first,
-            showSafeguardingSheet = patrolTools.second,
-            checkedChecklistIds = patrolTools.third
+            patrolThemeMode = patrolTools.themeMode,
+            showSafeguardingSheet = patrolTools.showSafeguarding,
+            checkedChecklistIds = patrolTools.checkedIds,
+            apkInstallState = patrolTools.apkInstallState
         )
     }.stateIn(
         scope = viewModelScope,
@@ -873,5 +933,173 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
         selectedSceneFilter.value = scenario.targetSceneFilter
         selectedServiceType.value = scenario.targetServiceType
         showSafeguardingSheet.value = false
+    }
+
+    fun startInAppUpdate(release: AppReleaseInfo) {
+        selectedReleaseForDialog.value = null
+        apkDownloadJob?.cancel()
+        apkInstallState.value = ApkInstallUiState.Downloading(
+            release = release,
+            bytesDownloaded = 0L,
+            totalBytes = -1L
+        )
+        apkDownloadJob = viewModelScope.launch {
+            val app = getApplication<Application>()
+            val token = prefs.updateAccessToken.first()
+            var lastProgressEmitMs = 0L
+            runCatching {
+                val apkFile = AppUpdateClient.downloadApkToFile(
+                    release = release,
+                    destinationDir = File(app.cacheDir, "updates"),
+                    accessToken = token,
+                    onProgress = { downloaded, total ->
+                        val now = System.currentTimeMillis()
+                        if (downloaded == total || now - lastProgressEmitMs >= 100L) {
+                            lastProgressEmitMs = now
+                            apkInstallState.value = ApkInstallUiState.Downloading(
+                                release = release,
+                                bytesDownloaded = downloaded,
+                                totalBytes = total
+                            )
+                        }
+                    }
+                )
+                ApkUpdateDiagnostics.inspectDownloadedApk(app, apkFile)
+            }.onSuccess { report ->
+                apkInstallState.value = ApkInstallUiState.ReadyToInstall(
+                    release = release,
+                    report = report
+                )
+            }.onFailure { err ->
+                if (err is CancellationException) throw err
+                apkInstallState.value = ApkInstallUiState.Error(
+                    release = release,
+                    message = err.message ?: "Could not download the APK update."
+                )
+            }
+        }
+    }
+
+    fun refreshInstallerPermissions() {
+        val app = getApplication<Application>()
+        val allowed = ApkUpdateDiagnostics.canRequestPackageInstalls(app)
+        when (val cur = apkInstallState.value) {
+            is ApkInstallUiState.ReadyToInstall -> {
+                if (cur.report.canRequestPackageInstalls != allowed) {
+                    apkInstallState.value = cur.copy(
+                        report = cur.report.copy(canRequestPackageInstalls = allowed)
+                    )
+                }
+            }
+            is ApkInstallUiState.Error -> {
+                val report = cur.report ?: return
+                if (report.canRequestPackageInstalls != allowed) {
+                    apkInstallState.value = cur.copy(
+                        report = report.copy(canRequestPackageInstalls = allowed)
+                    )
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    fun installDownloadedApk() {
+        val (release, report) = when (val cur = apkInstallState.value) {
+            is ApkInstallUiState.ReadyToInstall -> cur.release to cur.report
+            is ApkInstallUiState.Error -> {
+                val r = cur.report ?: return
+                cur.release to r
+            }
+            else -> return
+        }
+        val app = getApplication<Application>()
+        apkInstallState.value = ApkInstallUiState.Installing(release = release, report = report)
+        viewModelScope.launch {
+            val result = ApkUpdateDiagnostics.startPackageInstallerSession(
+                context = app,
+                apkFile = File(report.apkFilePath)
+            )
+            result.onFailure { err ->
+                apkInstallState.value = ApkInstallUiState.Error(
+                    release = release,
+                    message = err.message ?: "Failed to launch Android PackageInstaller.",
+                    report = report
+                )
+            }
+        }
+    }
+
+    fun saveCachedApkToDownloads() {
+        val current = apkInstallState.value
+        val (release, report) = when (current) {
+            is ApkInstallUiState.ReadyToInstall -> current.release to current.report
+            is ApkInstallUiState.Error -> {
+                val r = current.report ?: return
+                current.release to r
+            }
+            else -> return
+        }
+        val app = getApplication<Application>()
+        val safeTag = release.tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val fileName = "PocketBeacon-$safeTag.apk"
+        viewModelScope.launch {
+            val result = ApkUpdateDiagnostics.saveApkToPublicDownloads(
+                context = app,
+                cachedApkFile = File(report.apkFilePath),
+                displayFileName = fileName
+            )
+            val notice = result.fold(
+                onSuccess = { msg -> msg },
+                onFailure = { err -> "Could not save to Downloads: ${err.message ?: "storage error"}" }
+            )
+            when (val cur = apkInstallState.value) {
+                is ApkInstallUiState.ReadyToInstall -> apkInstallState.value = cur.copy(infoNotice = notice)
+                is ApkInstallUiState.Error -> apkInstallState.value = cur.copy(infoNotice = notice)
+                else -> Unit
+            }
+        }
+    }
+
+    fun buildPersonalAndSavedBackupText(): String {
+        val snapshot = uiState.value
+        val customAndImported = snapshot.allHelplines.filter { it.isUserCreated || it.isImported }
+        val pinnedSeeded = snapshot.savedHelplines.filter { !it.isUserCreated && !it.isImported }
+        return buildString {
+            appendLine("PocketBeacon Saved & Personal Backup")
+            appendLine("====================================")
+            if (customAndImported.isNotEmpty()) {
+                appendLine()
+                appendLine("Personal & Imported Charities (${customAndImported.size}):")
+                customAndImported.forEach { item ->
+                    appendLine("• ${item.name} — ${item.phoneNumber}")
+                    if (!item.smsNumber.isNullOrBlank()) {
+                        appendLine("  SMS: ${item.smsKeyword?.let { "$it to " } ?: ""}${item.smsNumber}")
+                    }
+                    if (!item.websiteUrl.isNullOrBlank()) {
+                        appendLine("  Web: ${item.websiteUrl}")
+                    }
+                    if (item.summary.isNotBlank()) {
+                        appendLine("  Notes: ${item.summary}")
+                    }
+                }
+            }
+            if (pinnedSeeded.isNotEmpty()) {
+                appendLine()
+                appendLine("Pinned UK Helplines (${pinnedSeeded.size}):")
+                pinnedSeeded.forEach { item ->
+                    appendLine("• ${item.name} (${item.phoneNumber})")
+                }
+            }
+            if (customAndImported.isEmpty() && pinnedSeeded.isEmpty()) {
+                appendLine()
+                appendLine("No pinned or personal contacts saved yet.")
+            }
+        }.trim()
+    }
+
+    fun dismissInAppUpdater() {
+        apkDownloadJob?.cancel()
+        apkDownloadJob = null
+        apkInstallState.value = ApkInstallUiState.Idle
     }
 }

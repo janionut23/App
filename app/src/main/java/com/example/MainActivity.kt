@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -50,6 +51,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,6 +64,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -70,17 +75,22 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.data.ApkUpdateDiagnostics
+import com.example.data.ApkUpdateInstallEvents
 import com.example.data.AppReleaseInfo
 import com.example.data.AppUpdateCheckStatus
 import com.example.data.HelplineEntity
+import com.example.data.InstallSessionEvent
 import com.example.data.PatrolThemeMode
 import com.example.ui.BeaconViewModel
+import com.example.ui.components.ApkInstallUiState
 import com.example.ui.components.AppReleaseNotesDialog
 import com.example.ui.components.CountyPickerSheet
 import com.example.ui.components.EditImportedCharityDialog
 import com.example.ui.components.HandoffPackSheet
 import com.example.ui.components.HelplineDetailSheet
 import com.example.ui.components.ImportCharityLinkDialog
+import com.example.ui.components.InAppUpdateInstallerSheet
 import com.example.ui.components.PersonalContactDialog
 import com.example.ui.components.SafeguardingChecklistSheet
 import com.example.ui.components.UpdateRepoConfigDialog
@@ -200,6 +210,34 @@ fun BeaconLineApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshInstallerPermissions()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(Unit) {
+        ApkUpdateInstallEvents.events.collect { event ->
+            if (event is InstallSessionEvent.PendingUserAction) {
+                runCatching {
+                    val launchIntent = Intent(event.confirmIntent).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(launchIntent)
+                }.onFailure {
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Could not open Android install prompt.")
+                    }
+                }
+            }
+        }
+    }
 
     fun navigateTopLevel(route: String) {
         navController.navigate(route) {
@@ -486,7 +524,7 @@ fun BeaconLineApp(
                             onOpenHandoffPack = { viewModel.openHandoffPackSheet() },
                             onResetAllFilters = { viewModel.resetAllDirectoryFilters() },
                             onOpenUpdateDetails = { release -> viewModel.openUpdateReleaseDialog(release) },
-                            onDownloadUpdate = { release -> launchUpdateUrl(release.apkDownloadUrl) },
+                            onDownloadUpdate = { release -> viewModel.startInAppUpdate(release) },
                             onDismissUpdateBanner = { viewModel.dismissUpdateBanner() }
                         )
                     }
@@ -533,7 +571,7 @@ fun BeaconLineApp(
                             state = state,
                             onCheckForUpdates = { viewModel.checkForAppUpdatesManual() },
                             onOpenUpdateDetails = { release -> viewModel.openUpdateReleaseDialog(release) },
-                            onDownloadUpdate = { release -> launchUpdateUrl(release.apkDownloadUrl) },
+                            onDownloadUpdate = { release -> viewModel.startInAppUpdate(release) },
                             onOpenUpdateRepoConfig = { viewModel.openUpdateRepoDialog() },
                             onSetPatrolThemeMode = { mode -> viewModel.setPatrolThemeMode(mode) },
                             onOpenChecklists = { viewModel.openSafeguardingSheet() }
@@ -713,8 +751,7 @@ fun BeaconLineApp(
             currentVersionName = BuildConfig.VERSION_NAME,
             currentVersionCode = BuildConfig.VERSION_CODE,
             onDownloadApk = {
-                viewModel.closeUpdateReleaseDialog()
-                launchUpdateUrl(release.apkDownloadUrl)
+                viewModel.startInAppUpdate(release)
             },
             onOpenReleasePage = {
                 viewModel.closeUpdateReleaseDialog()
@@ -759,6 +796,53 @@ fun BeaconLineApp(
                 }
             },
             onDismiss = { viewModel.closeSafeguardingSheet() }
+        )
+    }
+
+    // In-App Verified APK Update Installer & Diagnostics Sheet
+    if (state.apkInstallState !is ApkInstallUiState.Idle) {
+        InAppUpdateInstallerSheet(
+            installerState = state.apkInstallState,
+            onRetryDownload = { release -> viewModel.startInAppUpdate(release) },
+            onInstallApk = { viewModel.installDownloadedApk() },
+            onOpenUnknownSourcesSettings = {
+                runCatching {
+                    context.startActivity(ApkUpdateDiagnostics.buildUnknownSourcesSettingsIntent(context))
+                }.onFailure {
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Open Android Settings → Apps → PocketBeacon → Install unknown apps.")
+                    }
+                }
+            },
+            onSaveApkToDownloads = { viewModel.saveCachedApkToDownloads() },
+            onShareContactsBackup = {
+                val backupText = viewModel.buildPersonalAndSavedBackupText()
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "PocketBeacon Saved & Personal Contacts Backup")
+                    putExtra(Intent.EXTRA_TEXT, backupText)
+                }
+                val chooser = Intent.createChooser(sendIntent, "Save Contacts Backup")
+                runCatching {
+                    context.startActivity(chooser)
+                }.onFailure {
+                    copyPhoneToClipboard(context, "PocketBeacon Backup", backupText)
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Copied contacts backup to clipboard")
+                    }
+                }
+            },
+            onUninstallOldBuild = {
+                runCatching {
+                    context.startActivity(ApkUpdateDiagnostics.buildUninstallCurrentAppIntent(context))
+                }.onFailure {
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Uninstall PocketBeacon from Android Settings, then open the saved APK in Downloads.")
+                    }
+                }
+            },
+            onOpenInBrowser = { release -> launchUpdateUrl(release.apkDownloadUrl) },
+            onDismiss = { viewModel.dismissInAppUpdater() }
         )
     }
 }

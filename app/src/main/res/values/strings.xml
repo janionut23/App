@@ -61,4 +61,9 @@
     <string name="checklists_sheet_title">On-Scene Checklists</string>
     <string name="language_card_sheet_title">Victim Language Card</string>
     <string name="action_language_card">Victim Language Card (14 Languages)</string>
+    <string name="installer_dialog_title">In-App Update Installer</string>
+    <string name="action_install_update">Install Update</string>
+    <string name="action_allow_installs">Allow App Installs</string>
+    <string name="action_save_to_downloads">Save APK to Downloads</string>
+    <string name="action_open_in_browser">Open in Browser</string>
 </resources>

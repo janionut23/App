@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import java.io.File
 import java.io.IOException
 import java.net.ConnectException
 import java.net.HttpURLConnection
@@ -12,6 +13,7 @@ import java.net.URL
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 data class AppReleaseInfo(
@@ -23,7 +25,8 @@ data class AppReleaseInfo(
     val apkDownloadUrl: String,
     val releasePageUrl: String,
     val hasDirectApkAsset: Boolean,
-    val publishedAt: String? = null
+    val publishedAt: String? = null,
+    val apiAssetUrl: String? = null
 )
 
 sealed interface AppUpdateCheckStatus {
@@ -299,6 +302,143 @@ object AppUpdateClient {
         throw ReleaseCheckException("Too many redirects from GitHub.")
     }
 
+    suspend fun downloadApkToFile(
+        release: AppReleaseInfo,
+        destinationDir: File,
+        accessToken: String? = null,
+        onProgress: (bytesDownloaded: Long, totalBytes: Long) -> Unit = { _, _ -> }
+    ): File = withContext(Dispatchers.IO) {
+        val cleanToken = normalizeAccessToken(accessToken)
+        val initialUrl = if (cleanToken != null && !release.apiAssetUrl.isNullOrBlank()) {
+            release.apiAssetUrl
+        } else {
+            release.apkDownloadUrl
+        }
+        val acceptHeader = if (isGithubApiHost(initialUrl)) {
+            "application/octet-stream"
+        } else {
+            "application/vnd.android.package-archive, application/octet-stream, */*"
+        }
+
+        if (!destinationDir.exists()) {
+            destinationDir.mkdirs()
+        }
+        destinationDir.listFiles()?.forEach { oldFile ->
+            if (oldFile.name.endsWith(".apk", ignoreCase = true) ||
+                oldFile.name.endsWith(".part", ignoreCase = true)
+            ) {
+                oldFile.delete()
+            }
+        }
+
+        val safeTag = release.tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val partFile = File(destinationDir, "PocketBeacon-$safeTag.apk.part")
+        val finalFile = File(destinationDir, "PocketBeacon-$safeTag.apk")
+
+        var currentUrl = initialUrl
+        var sendAuth = cleanToken != null && isGithubApiHost(currentUrl)
+
+        repeat(MAX_REDIRECTS + 1) { attempt ->
+            coroutineContext.ensureActive()
+            val parsedUrl = URL(currentUrl)
+            val conn = (parsedUrl.openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                requestMethod = "GET"
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = 30_000
+                setRequestProperty("Accept", acceptHeader)
+                if (isGithubApiHost(currentUrl)) {
+                    setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                }
+                setRequestProperty("User-Agent", "PocketBeacon-Android")
+                if (sendAuth && cleanToken != null) {
+                    setRequestProperty("Authorization", "Bearer $cleanToken")
+                }
+            }
+
+            try {
+                val code = conn.responseCode
+                val location = conn.getHeaderField("Location")
+                if (code in setOf(301, 302, 303, 307, 308) && !location.isNullOrBlank()) {
+                    if (attempt >= MAX_REDIRECTS) {
+                        throw ReleaseCheckException("Too many redirects downloading APK.")
+                    }
+                    val resolvedUrl = URL(parsedUrl, location).toString()
+                    if (!resolvedUrl.startsWith("https://", ignoreCase = true)) {
+                        throw ReleaseCheckException("Blocked non-HTTPS redirect during APK download.")
+                    }
+                    if (!URL(resolvedUrl).host.equals(parsedUrl.host, ignoreCase = true)) {
+                        sendAuth = false
+                    }
+                    currentUrl = resolvedUrl
+                } else if (code == 401 || code == 403 || code == 404) {
+                    throw ReleaseCheckException(
+                        message = "GitHub returned HTTP $code downloading the APK. If the repository is Private, add a read-only GitHub token in Source or set the repo to Public.",
+                        isPrivateOrAuthError = true
+                    )
+                } else if (code !in 200..299) {
+                    throw ReleaseCheckException("Failed to download APK (HTTP $code).")
+                } else {
+                    val contentType = conn.contentType.orEmpty()
+                    if (contentType.contains("text/html", ignoreCase = true)) {
+                        throw ReleaseCheckException(
+                            message = "GitHub returned a web page instead of an APK file. If this repo is Private, add a read-only GitHub token in Source or set the repo to Public.",
+                            isPrivateOrAuthError = true
+                        )
+                    }
+
+                    val totalBytes = conn.contentLengthLong.takeIf { it > 0L } ?: -1L
+                    var downloaded = 0L
+                    val buffer = ByteArray(16 * 1024)
+                    val headerCheck = ByteArray(4)
+                    var headerCount = 0
+
+                    conn.inputStream.use { input ->
+                        partFile.outputStream().use { output ->
+                            while (true) {
+                                coroutineContext.ensureActive()
+                                val read = input.read(buffer)
+                                if (read <= 0) break
+                                if (headerCount < 4) {
+                                    val needed = minOf(4 - headerCount, read)
+                                    System.arraycopy(buffer, 0, headerCheck, headerCount, needed)
+                                    headerCount += needed
+                                    if (headerCount == 4 && !ApkUpdateDiagnostics.isZipApkHeader(headerCheck)) {
+                                        throw ReleaseCheckException(
+                                            message = "Downloaded file is not a valid Android APK (received web or corrupted data).",
+                                            isPrivateOrAuthError = headerCheck.firstOrNull() == '<'.code.toByte()
+                                        )
+                                    }
+                                }
+                                output.write(buffer, 0, read)
+                                downloaded += read
+                                onProgress(downloaded, totalBytes)
+                            }
+                        }
+                    }
+
+                    if (headerCount < 4 || !ApkUpdateDiagnostics.isZipApkHeader(headerCheck)) {
+                        partFile.delete()
+                        throw ReleaseCheckException("Downloaded APK file was incomplete or invalid.")
+                    }
+
+                    if (finalFile.exists()) {
+                        finalFile.delete()
+                    }
+                    if (!partFile.renameTo(finalFile)) {
+                        partFile.copyTo(finalFile, overwrite = true)
+                        partFile.delete()
+                    }
+                    return@withContext finalFile
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+        throw ReleaseCheckException("Too many redirects downloading APK.")
+    }
+
     private fun tryFetchPublicWebFallback(normalizedSlug: String): AppReleaseInfo? {
         return runCatching {
             val response = executeGetFollowingRedirects(
@@ -370,19 +510,20 @@ object AppUpdateClient {
         val publishedAt = (root["published_at"] as? String)?.trim()?.takeIf { it.isNotBlank() }
 
         val assets = (root["assets"] as? List<Any?>).orEmpty().mapNotNull { it as? Map<String, Any?> }
+        data class ParsedApkAsset(val name: String, val browserUrl: String, val apiUrl: String?)
         val apkAssets = assets.mapNotNull { asset ->
             val assetName = (asset["name"] as? String)?.trim().orEmpty()
             val downloadUrl = (asset["browser_download_url"] as? String)?.trim().orEmpty()
+            val assetApiUrl = (asset["url"] as? String)?.trim()?.takeIf { it.startsWith("https://") }
             if (assetName.endsWith(".apk", ignoreCase = true) && downloadUrl.startsWith("https://")) {
-                assetName to downloadUrl
+                ParsedApkAsset(name = assetName, browserUrl = downloadUrl, apiUrl = assetApiUrl)
             } else {
                 null
             }
         }
-        val preferredApkUrl = apkAssets
-            .firstOrNull { (assetName, _) -> assetName.equals("PocketBeacon.apk", ignoreCase = true) }
-            ?.second
-            ?: apkAssets.firstOrNull()?.second
+        val preferredAsset = apkAssets
+            .firstOrNull { it.name.equals("PocketBeacon.apk", ignoreCase = true) }
+            ?: apkAssets.firstOrNull()
 
         val parsedVersionCode = BUILD_MARKER_REGEX.find(body)?.groupValues?.getOrNull(1)?.toIntOrNull()
         val cleanedVersionName = extractVersionName(tagName, name)
@@ -393,10 +534,11 @@ object AppUpdateClient {
             versionCode = parsedVersionCode,
             title = name,
             releaseNotes = sanitizeReleaseNotes(body),
-            apkDownloadUrl = preferredApkUrl ?: htmlUrl,
+            apkDownloadUrl = preferredAsset?.browserUrl ?: htmlUrl,
             releasePageUrl = htmlUrl,
-            hasDirectApkAsset = preferredApkUrl != null,
-            publishedAt = publishedAt
+            hasDirectApkAsset = preferredAsset != null,
+            publishedAt = publishedAt,
+            apiAssetUrl = preferredAsset?.apiUrl
         )
     }
 

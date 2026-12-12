@@ -107,7 +107,7 @@ fun DirectoryUpdateBanner(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "New GitHub Release ready to download and update in place.",
+                        text = "New GitHub Release ready for verified in-app download and update.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                         maxLines = 2,
@@ -241,7 +241,7 @@ fun AppReleaseNotesDialog(
                 }
 
                 Text(
-                    text = "Downloads in your browser. Open the downloaded APK and tap Update to keep Saved helplines and Personal contacts. If updating from an older test build shows \"App not installed\", uninstall the old build once first.",
+                    text = "Tap Download APK to verify and install the update inside PocketBeacon. If an older build used a different signing key, PocketBeacon will guide you through backing up contacts and completing a one-time reinstall.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

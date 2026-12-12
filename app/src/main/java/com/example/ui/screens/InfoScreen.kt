@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.LocalPolice
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.OfflineBolt
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
@@ -390,7 +391,11 @@ private fun AppUpdatesCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "GitHub: ${state.updateRepoSlug}",
+                        text = if (state.hasUpdateToken) {
+                            "GitHub: ${state.updateRepoSlug} • Token saved"
+                        } else {
+                            "GitHub: ${state.updateRepoSlug}"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         fontFamily = NumberFontFamily,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -463,7 +468,11 @@ private fun AppUpdatesCard(
                 Text(
                     text = updateStatus.message,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (updateStatus.isPrivateOrAuthError) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     modifier = Modifier.testTag("info_update_error_text")
                 )
             }
@@ -545,12 +554,26 @@ private fun UpdateStatusBadge(status: AppUpdateCheckStatus) {
             "v${status.release.versionName} Ready",
             Icons.Rounded.Download
         )
-        is AppUpdateCheckStatus.Error -> QuadTuple(
-            MaterialTheme.colorScheme.surfaceVariant,
-            MaterialTheme.colorScheme.onSurfaceVariant,
-            if (status.isOffline) "Offline" else "Check Paused",
-            Icons.Rounded.CloudOff
-        )
+        is AppUpdateCheckStatus.Error -> when {
+            status.isOffline -> QuadTuple(
+                MaterialTheme.colorScheme.surfaceVariant,
+                MaterialTheme.colorScheme.onSurfaceVariant,
+                "Offline",
+                Icons.Rounded.CloudOff
+            )
+            status.isPrivateOrAuthError -> QuadTuple(
+                MaterialTheme.colorScheme.errorContainer,
+                MaterialTheme.colorScheme.onErrorContainer,
+                "Private / Token",
+                Icons.Rounded.Lock
+            )
+            else -> QuadTuple(
+                MaterialTheme.colorScheme.surfaceVariant,
+                MaterialTheme.colorScheme.onSurfaceVariant,
+                "Check Error",
+                Icons.Rounded.CloudOff
+            )
+        }
     }
 
     Surface(

@@ -641,8 +641,9 @@ fun BeaconLineApp(
     if (state.showUpdateRepoDialog) {
         UpdateRepoConfigDialog(
             currentSlug = state.updateRepoSlug,
-            onSave = { slug ->
-                viewModel.saveUpdateRepoSlug(slug)
+            hasSavedToken = state.hasUpdateToken,
+            onSave = { slug, newTokenInput, clearExistingToken ->
+                viewModel.saveUpdateSource(slug, newTokenInput, clearExistingToken)
                 scope.launch {
                     snackbarHostState.showSnackbar("Update source set to $slug")
                 }

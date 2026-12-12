@@ -51,5 +51,8 @@
     <string name="action_download_apk">Download APK</string>
     <string name="action_configure_source">Source</string>
     <string name="update_source_dialog_title">Update Repository</string>
+    <string name="update_token_label">Read-only GitHub token (private repo only)</string>
+    <string name="cd_toggle_token_visibility">Toggle token visibility</string>
+    <string name="action_clear_token">Clear Saved Token</string>
     <string name="cd_dismiss_update">Dismiss app update notice</string>
 </resources>

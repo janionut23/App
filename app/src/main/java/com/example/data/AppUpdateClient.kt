@@ -4,8 +4,13 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import java.io.IOException
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -26,13 +31,18 @@ sealed interface AppUpdateCheckStatus {
     data object Checking : AppUpdateCheckStatus
     data class UpToDate(val checkedAtMs: Long, val latestTag: String? = null) : AppUpdateCheckStatus
     data class UpdateAvailable(val release: AppReleaseInfo, val checkedAtMs: Long) : AppUpdateCheckStatus
-    data class Error(val message: String, val isOffline: Boolean = false) : AppUpdateCheckStatus
+    data class Error(
+        val message: String,
+        val isOffline: Boolean = false,
+        val isPrivateOrAuthError: Boolean = false
+    ) : AppUpdateCheckStatus
 }
 
 class ReleaseCheckException(
     message: String,
     val isNoReleasesYet: Boolean = false,
-    val isOffline: Boolean = false
+    val isOffline: Boolean = false,
+    val isPrivateOrAuthError: Boolean = false
 ) : IOException(message)
 
 object AppUpdateClient {
@@ -41,6 +51,7 @@ object AppUpdateClient {
 
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 12_000
+    private const val MAX_REDIRECTS = 5
     private val REPO_SLUG_REGEX = Regex("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
     private val BUILD_MARKER_REGEX = Regex("(?:\\[build:|build\\s*[:=]\\s*)(\\d+)\\]?", RegexOption.IGNORE_CASE)
 
@@ -84,9 +95,18 @@ object AppUpdateClient {
         return cleaned
     }
 
+    fun normalizeAccessToken(rawToken: String?): String? {
+        return rawToken?.trim()?.takeIf { it.isNotBlank() }
+    }
+
     fun latestReleaseApiUrl(repoSlug: String): String {
         val normalized = normalizeRepoSlug(repoSlug)
         return "https://api.github.com/repos/$normalized/releases/latest"
+    }
+
+    fun latestReleaseWebUrl(repoSlug: String): String {
+        val normalized = normalizeRepoSlug(repoSlug)
+        return "https://github.com/$normalized/releases/latest"
     }
 
     fun releasesPageUrl(repoSlug: String): String {
@@ -94,57 +114,243 @@ object AppUpdateClient {
         return "https://github.com/$normalized/releases"
     }
 
+    /**
+     * Permissive check used only to avoid unnecessary silent background startup checks when
+     * clearly offline. Manual checks always attempt live HTTPS regardless of this helper.
+     */
     fun isNetworkAvailable(context: Context): Boolean {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return false
-        val network = cm.activeNetwork ?: return false
-        val capabilities = cm.getNetworkCapabilities(network) ?: return false
-        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return true
+            val active = cm.activeNetwork
+            if (active != null) {
+                val activeCaps = cm.getNetworkCapabilities(active)
+                if (activeCaps != null && activeCaps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                    return true
+                }
+            }
+            @Suppress("DEPRECATION")
+            cm.allNetworks.any { network ->
+                val caps = cm.getNetworkCapabilities(network)
+                caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            }
+        } catch (_: SecurityException) {
+            true
+        }
     }
 
-    suspend fun fetchLatestRelease(repoSlug: String): AppReleaseInfo = withContext(Dispatchers.IO) {
+    private data class HttpResponse(
+        val code: Int,
+        val locationHeader: String?,
+        val body: String
+    )
+
+    suspend fun fetchLatestRelease(
+        repoSlug: String,
+        accessToken: String? = null
+    ): AppReleaseInfo = withContext(Dispatchers.IO) {
         val normalizedSlug = normalizeRepoSlug(repoSlug)
+        val cleanToken = normalizeAccessToken(accessToken)
         val endpoint = latestReleaseApiUrl(normalizedSlug)
-        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-            setRequestProperty("User-Agent", "PocketBeacon-Android")
-        }
 
         try {
-            val code = conn.responseCode
+            val response = executeGetFollowingRedirects(
+                initialUrl = endpoint,
+                accessToken = cleanToken,
+                acceptHeader = "application/vnd.github+json",
+                includeGithubApiVersion = true
+            )
+            val code = response.code
+
+            if (code == 401) {
+                throw ReleaseCheckException(
+                    message = "GitHub rejected your token for $normalizedSlug (HTTP 401). Update or clear the token in Source.",
+                    isPrivateOrAuthError = true
+                )
+            }
+
             if (code == 404) {
+                if (cleanToken != null) {
+                    throw ReleaseCheckException(
+                        message = "No published GitHub Releases found for $normalizedSlug yet (or token lacks Contents: Read access).",
+                        isNoReleasesYet = true
+                    )
+                }
                 throw ReleaseCheckException(
-                    message = "No GitHub Releases published for $normalizedSlug yet.",
-                    isNoReleasesYet = true
+                    message = "$normalizedSlug is Private or has no published GitHub Releases yet. Make it Public for officer-wide updates, or add a read-only token in Source.",
+                    isNoReleasesYet = true,
+                    isPrivateOrAuthError = true
                 )
             }
+
             if (code == 403 || code == 429) {
+                if (cleanToken == null) {
+                    val webFallback = tryFetchPublicWebFallback(normalizedSlug)
+                    if (webFallback != null) {
+                        return@withContext webFallback
+                    }
+                    throw ReleaseCheckException(
+                        message = "GitHub API rate limit reached on this network (HTTP $code). Try again shortly or add a read-only token in Source."
+                    )
+                }
                 throw ReleaseCheckException(
-                    message = "GitHub API rate limit reached. Try again in a few minutes."
+                    message = "GitHub denied access for this token (HTTP $code). Ensure it has Contents: Read permission on $normalizedSlug.",
+                    isPrivateOrAuthError = true
                 )
             }
+
             if (code !in 200..299) {
                 throw ReleaseCheckException(
                     message = "Update check returned HTTP $code from GitHub."
                 )
             }
 
-            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            parseLatestReleaseJson(body, normalizedSlug)
+            parseLatestReleaseJson(response.body, normalizedSlug)
         } catch (e: ReleaseCheckException) {
             throw e
-        } catch (e: IOException) {
+        } catch (e: UnknownHostException) {
             throw ReleaseCheckException(
-                message = "Could not reach GitHub. Check your internet connection.",
+                message = "Could not resolve GitHub over this connection. Check Wi-Fi, mobile data, or Private DNS.",
                 isOffline = true
             )
-        } finally {
-            conn.disconnect()
+        } catch (e: ConnectException) {
+            throw ReleaseCheckException(
+                message = "Could not connect to GitHub. Check mobile data, Wi-Fi, or VPN settings.",
+                isOffline = true
+            )
+        } catch (e: NoRouteToHostException) {
+            throw ReleaseCheckException(
+                message = "No network route to GitHub. Check your active phone connection.",
+                isOffline = true
+            )
+        } catch (e: SocketTimeoutException) {
+            throw ReleaseCheckException(
+                message = "GitHub request timed out. Check signal strength and try again.",
+                isOffline = true
+            )
+        } catch (e: SSLException) {
+            throw ReleaseCheckException(
+                message = "Secure HTTPS handshake with GitHub failed (${e.localizedMessage ?: "TLS error"})."
+            )
+        } catch (e: SecurityException) {
+            throw ReleaseCheckException(
+                message = "Network access is restricted by device or policy settings."
+            )
+        } catch (e: IOException) {
+            throw ReleaseCheckException(
+                message = "Network error contacting GitHub (${e.localizedMessage ?: e.javaClass.simpleName}).",
+                isOffline = true
+            )
         }
+    }
+
+    private fun executeGetFollowingRedirects(
+        initialUrl: String,
+        accessToken: String?,
+        acceptHeader: String,
+        includeGithubApiVersion: Boolean,
+        followRedirects: Boolean = true
+    ): HttpResponse {
+        var currentUrl = initialUrl
+        var sendAuth = accessToken != null && isGithubApiHost(currentUrl)
+
+        repeat(MAX_REDIRECTS + 1) { attempt ->
+            val parsedUrl = URL(currentUrl)
+            val conn = (parsedUrl.openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                requestMethod = "GET"
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                setRequestProperty("Accept", acceptHeader)
+                if (includeGithubApiVersion && isGithubApiHost(currentUrl)) {
+                    setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                }
+                setRequestProperty("User-Agent", "PocketBeacon-Android")
+                if (sendAuth && accessToken != null) {
+                    setRequestProperty("Authorization", "Bearer $accessToken")
+                }
+            }
+
+            try {
+                val code = conn.responseCode
+                val location = conn.getHeaderField("Location")
+                if (followRedirects && code in setOf(301, 302, 303, 307, 308) && !location.isNullOrBlank()) {
+                    if (attempt >= MAX_REDIRECTS) {
+                        throw ReleaseCheckException("Too many redirects from GitHub.")
+                    }
+                    val resolvedUrl = URL(parsedUrl, location).toString()
+                    if (!resolvedUrl.startsWith("https://", ignoreCase = true)) {
+                        throw ReleaseCheckException("Blocked non-HTTPS redirect from GitHub.")
+                    }
+                    if (!URL(resolvedUrl).host.equals(parsedUrl.host, ignoreCase = true)) {
+                        sendAuth = false
+                    }
+                    currentUrl = resolvedUrl
+                } else {
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    return HttpResponse(code = code, locationHeader = location, body = body)
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+        throw ReleaseCheckException("Too many redirects from GitHub.")
+    }
+
+    private fun tryFetchPublicWebFallback(normalizedSlug: String): AppReleaseInfo? {
+        return runCatching {
+            val response = executeGetFollowingRedirects(
+                initialUrl = latestReleaseWebUrl(normalizedSlug),
+                accessToken = null,
+                acceptHeader = "text/html,application/xhtml+xml",
+                includeGithubApiVersion = false,
+                followRedirects = false
+            )
+            if (response.code in setOf(301, 302, 303, 307, 308)) {
+                val tag = extractTagFromReleasesRedirectUrl(response.locationHeader.orEmpty())
+                    ?: return@runCatching null
+                buildFallbackRelease(normalizedSlug, tag)
+            } else {
+                null
+            }
+        }.getOrNull()
+    }
+
+    fun extractTagFromReleasesRedirectUrl(locationUrl: String): String? {
+        val marker = "/releases/tag/"
+        val idx = locationUrl.indexOf(marker, ignoreCase = true)
+        if (idx < 0) return null
+        return locationUrl.substring(idx + marker.length)
+            .substringBefore('?')
+            .substringBefore('#')
+            .trim('/')
+            .takeIf { it.isNotBlank() }
+    }
+
+    fun buildFallbackRelease(repoSlug: String, tagName: String): AppReleaseInfo {
+        val normalizedSlug = normalizeRepoSlug(repoSlug)
+        val cleanTag = tagName.trim()
+        val versionName = extractVersionName(cleanTag, cleanTag)
+        val releasePage = "https://github.com/$normalizedSlug/releases/tag/$cleanTag"
+        val apkUrl = "https://github.com/$normalizedSlug/releases/download/$cleanTag/PocketBeacon.apk"
+        return AppReleaseInfo(
+            tagName = cleanTag,
+            versionName = versionName,
+            versionCode = null,
+            title = "PocketBeacon $cleanTag",
+            releaseNotes = "Latest release detected from GitHub Releases ($cleanTag).",
+            apkDownloadUrl = apkUrl,
+            releasePageUrl = releasePage,
+            hasDirectApkAsset = true,
+            publishedAt = null
+        )
+    }
+
+    private fun isGithubApiHost(url: String): Boolean {
+        return runCatching { URL(url).host.equals("api.github.com", ignoreCase = true) }
+            .getOrDefault(false)
     }
 
     @Suppress("UNCHECKED_CAST")

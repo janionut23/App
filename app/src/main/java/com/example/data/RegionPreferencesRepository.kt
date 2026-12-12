@@ -21,6 +21,7 @@ class RegionPreferencesRepository(private val context: Context) {
     private val activeCountyKey = stringPreferencesKey("active_county_code")
     private val seedVersionKey = intPreferencesKey("seed_version")
     private val updateRepoSlugKey = stringPreferencesKey("update_repo_slug")
+    private val updateAccessTokenKey = stringPreferencesKey("update_access_token")
     private val lastUpdateCheckMsKey = longPreferencesKey("last_update_check_ms")
     private val dismissedReleaseTagKey = stringPreferencesKey("dismissed_release_tag")
 
@@ -41,6 +42,10 @@ class RegionPreferencesRepository(private val context: Context) {
     val updateRepoSlug: Flow<String> = context.beaconDataStore.data.map { prefs ->
         val stored = prefs[updateRepoSlugKey]
         if (!stored.isNullOrBlank()) stored else AppUpdateClient.DEFAULT_REPO_SLUG
+    }
+
+    val updateAccessToken: Flow<String?> = context.beaconDataStore.data.map { prefs ->
+        AppUpdateClient.normalizeAccessToken(prefs[updateAccessTokenKey])
     }
 
     val lastUpdateCheckMs: Flow<Long> = context.beaconDataStore.data.map { prefs ->
@@ -91,6 +96,18 @@ class RegionPreferencesRepository(private val context: Context) {
         val normalized = AppUpdateClient.normalizeRepoSlug(slug)
         context.beaconDataStore.edit { prefs ->
             prefs[updateRepoSlugKey] = normalized
+            prefs.remove(dismissedReleaseTagKey)
+        }
+    }
+
+    suspend fun setUpdateAccessToken(token: String?) {
+        val normalized = AppUpdateClient.normalizeAccessToken(token)
+        context.beaconDataStore.edit { prefs ->
+            if (normalized == null) {
+                prefs.remove(updateAccessTokenKey)
+            } else {
+                prefs[updateAccessTokenKey] = normalized
+            }
             prefs.remove(dismissedReleaseTagKey)
         }
     }

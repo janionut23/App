@@ -411,4 +411,35 @@ class ExampleUnitTest {
             assertTrue("Expected officer tip on step 4 for $key", steps[3].isOfficerTip)
         }
     }
+
+    @Test
+    fun appUpdateClient_tokenNormalization_and_publicFallbackTagParsing() {
+        assertEquals(null, AppUpdateClient.normalizeAccessToken(null))
+        assertEquals(null, AppUpdateClient.normalizeAccessToken("   "))
+        assertEquals("github_pat_abc123", AppUpdateClient.normalizeAccessToken("  github_pat_abc123 \n"))
+
+        assertEquals(
+            "v1.4.0",
+            AppUpdateClient.extractTagFromReleasesRedirectUrl(
+                "https://github.com/janionut23/App/releases/tag/v1.4.0?utm_source=test"
+            )
+        )
+        assertEquals(
+            null,
+            AppUpdateClient.extractTagFromReleasesRedirectUrl("https://github.com/janionut23/App/releases")
+        )
+
+        val fallback = AppUpdateClient.buildFallbackRelease("janionut23/App", "v1.4.0")
+        assertEquals("v1.4.0", fallback.tagName)
+        assertEquals("1.4.0", fallback.versionName)
+        assertTrue(fallback.hasDirectApkAsset)
+        assertEquals(
+            "https://github.com/janionut23/App/releases/download/v1.4.0/PocketBeacon.apk",
+            fallback.apkDownloadUrl
+        )
+        assertEquals(
+            "https://github.com/janionut23/App/releases/tag/v1.4.0",
+            fallback.releasePageUrl
+        )
+    }
 }

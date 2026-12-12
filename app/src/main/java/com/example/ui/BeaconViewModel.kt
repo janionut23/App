@@ -71,6 +71,7 @@ data class BeaconUiState(
     val handoffPackItems: List<HelplineEntity> = emptyList(),
     val showHandoffPackSheet: Boolean = false,
     val updateRepoSlug: String = AppUpdateClient.DEFAULT_REPO_SLUG,
+    val hasUpdateToken: Boolean = false,
     val lastUpdateCheckMs: Long = 0L,
     val dismissedReleaseTag: String? = null,
     val appUpdateStatus: AppUpdateCheckStatus = AppUpdateCheckStatus.Idle,
@@ -112,6 +113,7 @@ private data class DialogParams(
 
 private data class UpdateUiSnapshot(
     val repoSlug: String,
+    val hasUpdateToken: Boolean,
     val lastCheckMs: Long,
     val dismissedTag: String?,
     val status: AppUpdateCheckStatus,
@@ -235,15 +237,23 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    private val updateSnapshotFlow = combine(
+    private val repoAndTokenFlow = combine(
         prefs.updateRepoSlug,
+        prefs.updateAccessToken
+    ) { slug, token ->
+        slug to !token.isNullOrBlank()
+    }
+
+    private val updateSnapshotFlow = combine(
+        repoAndTokenFlow,
         prefs.lastUpdateCheckMs,
         prefs.dismissedReleaseTag,
         appUpdateStatus,
         combine(selectedReleaseForDialog, showUpdateRepoDialog) { sel, showRepo -> sel to showRepo }
-    ) { repoSlug, lastCheckMs, dismissedTag, status, dialogPair ->
+    ) { repoPair, lastCheckMs, dismissedTag, status, dialogPair ->
         UpdateUiSnapshot(
-            repoSlug = repoSlug,
+            repoSlug = repoPair.first,
+            hasUpdateToken = repoPair.second,
             lastCheckMs = lastCheckMs,
             dismissedTag = dismissedTag,
             status = status,
@@ -390,6 +400,7 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
             handoffPackItems = packItems,
             showHandoffPackSheet = dialog.showHandoffPackSheet,
             updateRepoSlug = updateInfo.repoSlug,
+            hasUpdateToken = updateInfo.hasUpdateToken,
             lastUpdateCheckMs = updateInfo.lastCheckMs,
             dismissedReleaseTag = updateInfo.dismissedTag,
             appUpdateStatus = updateStatus,
@@ -702,29 +713,28 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
         val now = System.currentTimeMillis()
         if (now - lastCheck < AppUpdateClient.AUTO_CHECK_COOLDOWN_MS) return
         val repoSlug = prefs.updateRepoSlug.first()
-        performUpdateCheck(repoSlug = repoSlug, isManual = false)
+        val token = prefs.updateAccessToken.first()
+        performUpdateCheck(repoSlug = repoSlug, accessToken = token, isManual = false)
     }
 
     fun checkForAppUpdatesManual() {
         viewModelScope.launch {
-            if (!AppUpdateClient.isNetworkAvailable(getApplication())) {
-                appUpdateStatus.value = AppUpdateCheckStatus.Error(
-                    message = "No internet connection. Updates will check automatically when online.",
-                    isOffline = true
-                )
-                return@launch
-            }
             val repoSlug = prefs.updateRepoSlug.first()
-            performUpdateCheck(repoSlug = repoSlug, isManual = true)
+            val token = prefs.updateAccessToken.first()
+            performUpdateCheck(repoSlug = repoSlug, accessToken = token, isManual = true)
         }
     }
 
-    private suspend fun performUpdateCheck(repoSlug: String, isManual: Boolean) {
+    private suspend fun performUpdateCheck(
+        repoSlug: String,
+        accessToken: String?,
+        isManual: Boolean
+    ) {
         if (isManual) {
             appUpdateStatus.value = AppUpdateCheckStatus.Checking
         }
         runCatching {
-            AppUpdateClient.fetchLatestRelease(repoSlug)
+            AppUpdateClient.fetchLatestRelease(repoSlug, accessToken)
         }.onSuccess { release ->
             val now = System.currentTimeMillis()
             prefs.setLastUpdateCheckMs(now)
@@ -753,7 +763,8 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
             val releaseEx = error as? ReleaseCheckException
             appUpdateStatus.value = AppUpdateCheckStatus.Error(
                 message = error.message ?: "Could not check GitHub Releases right now.",
-                isOffline = releaseEx?.isOffline == true
+                isOffline = releaseEx?.isOffline == true,
+                isPrivateOrAuthError = releaseEx?.isPrivateOrAuthError == true
             )
         }
     }
@@ -781,10 +792,21 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
         showUpdateRepoDialog.value = false
     }
 
-    fun saveUpdateRepoSlug(slug: String) {
+    fun saveUpdateSource(slug: String, newTokenInput: String?, clearExistingToken: Boolean) {
         viewModelScope.launch {
             prefs.setUpdateRepoSlug(slug)
+            when {
+                clearExistingToken -> prefs.setUpdateAccessToken(null)
+                !newTokenInput.isNullOrBlank() -> prefs.setUpdateAccessToken(newTokenInput)
+            }
             showUpdateRepoDialog.value = false
+            checkForAppUpdatesManual()
+        }
+    }
+
+    fun clearUpdateAccessToken() {
+        viewModelScope.launch {
+            prefs.setUpdateAccessToken(null)
             checkForAppUpdatesManual()
         }
     }

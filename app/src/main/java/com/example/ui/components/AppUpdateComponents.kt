@@ -19,6 +19,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -44,6 +46,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -286,11 +290,15 @@ fun AppReleaseNotesDialog(
 @Composable
 fun UpdateRepoConfigDialog(
     currentSlug: String,
-    onSave: (String) -> Unit,
+    hasSavedToken: Boolean,
+    onSave: (slug: String, newTokenInput: String?, clearExistingToken: Boolean) -> Unit,
     onResetDefault: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var inputText by remember(currentSlug) { mutableStateOf(currentSlug) }
+    var tokenInput by remember(currentSlug, hasSavedToken) { mutableStateOf("") }
+    var showToken by remember { mutableStateOf(false) }
+    var clearTokenRequested by remember(hasSavedToken) { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val previewSlug = remember(inputText) {
@@ -316,6 +324,7 @@ fun UpdateRepoConfigDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .testTag("update_repo_config_dialog"),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -347,6 +356,66 @@ fun UpdateRepoConfigDialog(
                         .testTag("update_repo_slug_input")
                 )
 
+                OutlinedTextField(
+                    value = tokenInput,
+                    onValueChange = {
+                        tokenInput = it
+                        if (it.isNotBlank()) {
+                            clearTokenRequested = false
+                        }
+                    },
+                    label = { Text(stringResource(R.string.update_token_label)) },
+                    placeholder = {
+                        Text(
+                            if (hasSavedToken && !clearTokenRequested) {
+                                "Saved locally (leave blank to keep)"
+                            } else {
+                                "Optional fine-grained PAT (Contents: Read)"
+                            }
+                        )
+                    },
+                    singleLine = true,
+                    visualTransformation = if (showToken) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    trailingIcon = {
+                        IconButton(onClick = { showToken = !showToken }) {
+                            Icon(
+                                imageVector = if (showToken) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = stringResource(R.string.cd_toggle_token_visibility)
+                            )
+                        }
+                    },
+                    supportingText = {
+                        Text(
+                            if (clearTokenRequested) {
+                                "Saved token will be removed when you tap Save & Check."
+                            } else {
+                                "Only needed to check a Private repo. Stored strictly on this device. Officers downloading APKs without logging into GitHub need the releases repo set to Public."
+                            }
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("update_repo_token_input")
+                )
+
+                if (hasSavedToken && !clearTokenRequested) {
+                    OutlinedButton(
+                        onClick = {
+                            clearTokenRequested = true
+                            tokenInput = ""
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("update_repo_clear_token_button")
+                    ) {
+                        Text(stringResource(R.string.action_clear_token))
+                    }
+                }
+
                 if (previewSlug != AppUpdateClient.DEFAULT_REPO_SLUG) {
                     FilledTonalButton(
                         onClick = {
@@ -367,7 +436,9 @@ fun UpdateRepoConfigDialog(
             Button(
                 onClick = {
                     runCatching { AppUpdateClient.normalizeRepoSlug(inputText) }
-                        .onSuccess { normalized -> onSave(normalized) }
+                        .onSuccess { normalized ->
+                            onSave(normalized, tokenInput, clearTokenRequested)
+                        }
                         .onFailure { err -> errorMessage = err.message ?: "Invalid repository format" }
                 },
                 modifier = Modifier.testTag("update_repo_save_button")

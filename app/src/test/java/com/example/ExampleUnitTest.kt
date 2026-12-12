@@ -604,4 +604,22 @@ class ExampleUnitTest {
             ).contains("downgrade", ignoreCase = true)
         )
     }
+
+    @Test
+    fun unifiedDebugKeystore_matchesExpectedCertificate() {
+        val candidates = listOf(
+            java.io.File("../debug.keystore"),
+            java.io.File("debug.keystore"),
+            java.io.File("app/debug.keystore")
+        )
+        val keystoreFile = candidates.firstOrNull { it.exists() }
+        assertNotNull("debug.keystore file must exist in workspace", keystoreFile)
+        val ks = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType())
+        keystoreFile!!.inputStream().use { ks.load(it, "android".toCharArray()) }
+        val cert = ks.getCertificate("androiddebugkey")
+        assertNotNull("Certificate with alias androiddebugkey must exist", cert)
+        val shortFingerprint = ApkUpdateDiagnostics.formatShortSha256Fingerprint(cert.encoded)
+        assertEquals("BD:69:5A:28:35:FA", shortFingerprint)
+    }
 }
+

@@ -65,9 +65,60 @@ jobs:
         run: |
           if [ -f debug.keystore.base64 ]; then
             tr -d '[:space:]' < debug.keystore.base64 | base64 -d > "${{ github.workspace }}/debug.keystore"
-          elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -keystore "${{ github.workspace }}/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          elif [ -f debug.keystore ]; then
+            cp debug.keystore "${{ github.workspace }}/debug.keystore"
+          else
+            cat << 'EOF' | tr -d '[:space:]' | base64 -d > "${{ github.workspace }}/debug.keystore"
+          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
+          9MBTTfAUOo8CAicQ
+          EOF
           fi
+          chmod 600 "${{ github.workspace }}/debug.keystore"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4

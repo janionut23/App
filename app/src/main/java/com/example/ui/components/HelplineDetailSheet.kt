@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -93,6 +94,7 @@ fun HelplineDetailSheet(
     val style = serviceVisualStyle(helpline.type)
     var showQrDialog by remember(helpline.id) { mutableStateOf(false) }
     var showPrintDialog by remember(helpline.id) { mutableStateOf(false) }
+    var showLanguageSheet by remember(helpline.id) { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -440,6 +442,26 @@ fun HelplineDetailSheet(
                     }
                 }
 
+                OutlinedButton(
+                    onClick = { showLanguageSheet = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("detail_language_card_button"),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Translate,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.action_language_card),
+                        maxLines = 1
+                    )
+                }
+
                 if (onTogglePack != null) {
                     OutlinedButton(
                         onClick = onTogglePack,
@@ -539,6 +561,13 @@ fun HelplineDetailSheet(
         PrintSlipDialog(
             helpline = helpline,
             onDismiss = { showPrintDialog = false }
+        )
+    }
+
+    if (showLanguageSheet) {
+        VictimLanguageCardSheet(
+            focusedHelpline = helpline,
+            onDismiss = { showLanguageSheet = false }
         )
     }
 }

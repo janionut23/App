@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.OfflineBolt
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -78,6 +79,7 @@ import com.example.ui.BeaconUiState
 import com.example.ui.components.CategoryBrowserSheet
 import com.example.ui.components.DirectoryUpdateBanner
 import com.example.ui.components.HelplineCard
+import com.example.ui.components.VictimLanguageCardSheet
 import com.example.ui.components.serviceVisualStyle
 
 @Composable
@@ -105,6 +107,7 @@ fun DirectoryScreen(
     modifier: Modifier = Modifier
 ) {
     var showCategoryBrowser by remember { mutableStateOf(false) }
+    var showLanguageCardSheet by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -334,12 +337,46 @@ fun DirectoryScreen(
             // Live Open Now & Scene Triage Chips
             item(key = "shift_scene_triage") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Shift Hours & Scene Triage",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 2.dp)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Shift Hours & Scene Triage",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 2.dp)
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable { showLanguageCardSheet = true }
+                                .minimumInteractiveComponentSize()
+                                .testTag("directory_language_card_button"),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Translate,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "14 Languages",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                    }
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -594,6 +631,13 @@ fun DirectoryScreen(
             totalScopedCount = totalScoped,
             onSelectServiceType = onSelectServiceType,
             onDismiss = { showCategoryBrowser = false }
+        )
+    }
+
+    if (showLanguageCardSheet) {
+        VictimLanguageCardSheet(
+            focusedHelpline = null,
+            onDismiss = { showLanguageCardSheet = false }
         )
     }
 }

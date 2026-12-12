@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,11 +37,13 @@ import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +57,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,13 +68,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.HelplineEntity
 import com.example.data.OpenStatusState
+import com.example.data.VictimLanguageCardCatalog
 import com.example.print.EscPosReceiptBuilder
 import com.example.print.PairedPrinterDevice
 import com.example.print.ReceiptPrinterHelper
@@ -134,8 +142,19 @@ fun HandoffPackSheet(
         }
     }
 
-    val shareText = remember(items) {
-        EscPosReceiptBuilder.buildPackShareText(items)
+    var selectedLanguageCode by remember { mutableStateOf<String?>(null) }
+    val selectedLanguage = remember(selectedLanguageCode) {
+        selectedLanguageCode?.let { VictimLanguageCardCatalog.findByCode(it) }
+    }
+    val shareText = remember(items, selectedLanguage) {
+        if (selectedLanguage != null) {
+            VictimLanguageCardCatalog.buildShareableMessage(
+                card = selectedLanguage,
+                helplines = items
+            )
+        } else {
+            EscPosReceiptBuilder.buildPackShareText(items)
+        }
     }
 
     ModalBottomSheet(
@@ -206,6 +225,106 @@ fun HandoffPackSheet(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("Clear")
+                }
+            }
+
+            // Optional 14-Language Victim Reassurance Header
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Translate,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Victim Language Header (Optional)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item(key = "lang_en_only") {
+                        FilterChip(
+                            selected = selectedLanguage == null,
+                            onClick = { selectedLanguageCode = null },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("pack_language_chip_en"),
+                            label = { Text("English Only") }
+                        )
+                    }
+                    items(VictimLanguageCardCatalog.allLanguages, key = { it.code }) { card ->
+                        FilterChip(
+                            selected = selectedLanguage?.code == card.code,
+                            onClick = {
+                                selectedLanguageCode = if (selectedLanguage?.code == card.code) {
+                                    null
+                                } else {
+                                    card.code
+                                }
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("pack_language_chip_${card.code}"),
+                            label = { Text(card.nativeName) }
+                        )
+                    }
+                }
+
+                if (selectedLanguage != null) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("pack_language_preview_card"),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                    ) {
+                        CompositionLocalProvider(
+                            LocalLayoutDirection provides if (selectedLanguage.isRtl) {
+                                LayoutDirection.Rtl
+                            } else {
+                                LayoutDirection.Ltr
+                            }
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "${selectedLanguage.nativeName} (${selectedLanguage.englishName})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = selectedLanguage.headline,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = selectedLanguage.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "• ${selectedLanguage.bulletFreeConfidential}\n• ${selectedLanguage.bulletInterpreter}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

@@ -59,4 +59,6 @@
     <string name="cd_toggle_night_patrol">Toggle Night Patrol dark mode</string>
     <string name="cd_open_checklists">Open on-scene safeguarding checklists</string>
     <string name="checklists_sheet_title">On-Scene Checklists</string>
+    <string name="language_card_sheet_title">Victim Language Card</string>
+    <string name="action_language_card">Victim Language Card (14 Languages)</string>
 </resources>

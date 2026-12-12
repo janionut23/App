@@ -15,6 +15,7 @@ import com.example.data.SafeguardingScenarioType
 import com.example.data.SceneTriageFilter
 import com.example.data.ServiceType
 import com.example.data.UkCounty
+import com.example.data.VictimLanguageCardCatalog
 import com.example.print.EscPosReceiptBuilder
 import com.example.ui.components.QrContentMode
 import com.example.ui.components.buildVCardPayload
@@ -467,6 +468,50 @@ class ExampleUnitTest {
                 assertTrue(item.title.isNotBlank())
                 assertTrue(item.guidance.isNotBlank())
             }
+        }
+    }
+
+    @Test
+    fun victimLanguageCardCatalog_covers14LanguagesRtlAndSharePack() {
+        val languages = VictimLanguageCardCatalog.allLanguages
+        assertEquals(14, languages.size)
+        assertEquals(14, languages.map { it.code }.toSet().size)
+
+        val expectedCodes = setOf(
+            "pl", "ro", "uk", "ar", "ur", "pa", "bn",
+            "tr", "cy", "pt", "es", "fr", "sq", "zh"
+        )
+        assertEquals(expectedCodes, languages.map { it.code }.toSet())
+
+        languages.forEach { card ->
+            assertTrue("Blank headline for ${card.code}", card.headline.isNotBlank())
+            assertTrue("Blank message for ${card.code}", card.message.isNotBlank())
+            assertTrue("Blank bulletFreeConfidential for ${card.code}", card.bulletFreeConfidential.isNotBlank())
+            assertTrue("Blank bulletIndependent for ${card.code}", card.bulletIndependent.isNotBlank())
+            assertTrue("Blank bulletInterpreter for ${card.code}", card.bulletInterpreter.isNotBlank())
+            assertTrue("Blank helplineHeader for ${card.code}", card.helplineHeader.isNotBlank())
+            assertEquals(card.code == "ar" || card.code == "ur", card.isRtl)
+        }
+
+        assertEquals("pl", VictimLanguageCardCatalog.findByCode("unknown").code)
+        assertEquals("tr", VictimLanguageCardCatalog.findByCode("tr").code)
+        assertEquals("uk", VictimLanguageCardCatalog.findByCode("uk").code)
+
+        assertTrue(VictimLanguageCardCatalog.filterLanguages("ukrainian").any { it.code == "uk" })
+        assertTrue(VictimLanguageCardCatalog.filterLanguages("welsh").any { it.code == "cy" })
+        assertTrue(VictimLanguageCardCatalog.filterLanguages("العربية").any { it.code == "ar" })
+        assertTrue(VictimLanguageCardCatalog.filterLanguages("").size == 14)
+
+        val pack = HelplineSeedData.getAllSeededHelplines().filter { !it.smsNumber.isNullOrBlank() }.take(2)
+        val ukCard = VictimLanguageCardCatalog.findByCode("uk")
+        val msg = VictimLanguageCardCatalog.buildShareableMessage(ukCard, pack)
+        assertTrue(msg.contains(ukCard.headline))
+        assertTrue(msg.contains(ukCard.helplineHeader))
+        assertTrue(msg.contains(VictimLanguageCardCatalog.ENGLISH_HEADLINE))
+        pack.forEach { item ->
+            assertTrue(msg.contains(item.name))
+            assertTrue(msg.contains(item.phoneNumber))
+            assertTrue(msg.contains(item.smsNumber!!))
         }
     }
 }

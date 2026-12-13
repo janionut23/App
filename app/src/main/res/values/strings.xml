@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">PocketBeacon</string>
     <string name="nav_directory">Directory</string>
-    <string name="nav_regions">Regions</string>
+    <string name="nav_patrol_hub">Patrol Hub</string>
     <string name="nav_saved">Saved</string>
     <string name="nav_info">Info</string>
     <string name="search_placeholder">Search UK charities, numbers, or support…</string>

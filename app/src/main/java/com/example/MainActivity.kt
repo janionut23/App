@@ -20,16 +20,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAddCheck
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocalPhone
+import androidx.compose.material.icons.outlined.LocalPolice
 import androidx.compose.material.icons.rounded.AddLink
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocalPhone
+import androidx.compose.material.icons.rounded.LocalPolice
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -100,14 +100,14 @@ import com.example.ui.components.openExternalWebsite
 import com.example.ui.components.sendSmsMessage
 import com.example.ui.screens.DirectoryScreen
 import com.example.ui.screens.InfoScreen
-import com.example.ui.screens.RegionsScreen
+import com.example.ui.screens.PatrolHubScreen
 import com.example.ui.screens.SavedScreen
 import com.example.ui.theme.BeaconLineTheme
 import kotlinx.coroutines.launch
 
 private object Routes {
     const val DIRECTORY = "directory"
-    const val REGIONS = "regions"
+    const val PATROL_HUB = "patrol_hub"
     const val SAVED = "saved"
     const val INFO = "info"
 }
@@ -129,11 +129,11 @@ private val topDestinations = listOf(
         testTag = "nav_directory"
     ),
     TopDestination(
-        route = Routes.REGIONS,
-        labelRes = R.string.nav_regions,
-        selectedIcon = Icons.Rounded.Explore,
-        unselectedIcon = Icons.Outlined.Explore,
-        testTag = "nav_regions"
+        route = Routes.PATROL_HUB,
+        labelRes = R.string.nav_patrol_hub,
+        selectedIcon = Icons.Rounded.LocalPolice,
+        unselectedIcon = Icons.Outlined.LocalPolice,
+        testTag = "nav_patrol_hub"
     ),
     TopDestination(
         route = Routes.SAVED,
@@ -531,21 +531,30 @@ fun BeaconLineApp(
                         )
                     }
 
-                    composable(Routes.REGIONS) {
-                        RegionsScreen(
+                    composable(Routes.PATROL_HUB) {
+                        PatrolHubScreen(
                             state = state,
-                            onSetActiveRegionAndBrowse = { region ->
-                                viewModel.selectRegion(region, switchToRegionOnly = true)
-                                navigateTopLevel(Routes.DIRECTORY)
+                            onOpenCountyPicker = { viewModel.openCountyPicker() },
+                            onResetToAllUk = {
+                                viewModel.setShowAllRegions(true)
                                 scope.launch {
-                                    snackbarHostState.showSnackbar("Active area set to ${region.displayName}")
+                                    snackbarHostState.showSnackbar("Active area set to All UK")
                                 }
                             },
-                            onSelectCountyAndBrowse = { county ->
-                                viewModel.selectCounty(county)
+                            onToggleChecklistItem = { itemId -> viewModel.toggleChecklistItem(itemId) },
+                            onResetChecklistScenario = { scenario -> viewModel.resetChecklistScenario(scenario) },
+                            onOpenMatchingCharities = { scenario ->
+                                viewModel.applySafeguardingDirectoryFilter(scenario)
                                 navigateTopLevel(Routes.DIRECTORY)
                                 scope.launch {
-                                    snackbarHostState.showSnackbar("Showing helplines for ${county.displayName}")
+                                    snackbarHostState.showSnackbar("Filtered Directory for ${scenario.shortTitle}")
+                                }
+                            },
+                            onSelectSceneTriage = { filter ->
+                                viewModel.applySceneTriageFilter(filter)
+                                navigateTopLevel(Routes.DIRECTORY)
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Filtered Directory: ${filter.label}")
                                 }
                             }
                         )

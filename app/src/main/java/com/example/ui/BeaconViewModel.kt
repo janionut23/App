@@ -77,6 +77,7 @@ data class BeaconUiState(
     val selectedSceneFilter: SceneTriageFilter? = null,
     val openStatuses: Map<Long, OpenStatusState> = emptyMap(),
     val openNowCount: Int = 0,
+    val sceneTriageCounts: Map<SceneTriageFilter, Int> = emptyMap(),
     val handoffPackIds: List<Long> = emptyList(),
     val handoffPackItems: List<HelplineEntity> = emptyList(),
     val showHandoffPackSheet: Boolean = false,
@@ -391,6 +392,14 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
 
         val openNowCount = regionScoped.count { openStatuses[it.id]?.isCurrentlyOpen == true }
 
+        val sceneTriageCounts = SceneTriageFilter.entries.associateWith { sceneFilter ->
+            regionScoped.count { item ->
+                val status = openStatuses[item.id]
+                    ?: CharityAvailabilityEvaluator.evaluate(item.availability, ukCalendar)
+                sceneFilter.matches(item, status)
+            }
+        }
+
         val triageScoped = regionScoped.filter { item ->
             val status = openStatuses[item.id] ?: CharityAvailabilityEvaluator.evaluate(item.availability, ukCalendar)
             val passesOpenNow = !filter.openNowOnly || status.isCurrentlyOpen
@@ -472,6 +481,7 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
             selectedSceneFilter = filter.selectedSceneFilter,
             openStatuses = openStatuses,
             openNowCount = openNowCount,
+            sceneTriageCounts = sceneTriageCounts,
             handoffPackIds = packItems.map { it.id },
             handoffPackItems = packItems,
             showHandoffPackSheet = dialog.showHandoffPackSheet,
@@ -556,6 +566,13 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
 
     fun selectSceneFilter(filter: SceneTriageFilter?) {
         selectedSceneFilter.value = if (selectedSceneFilter.value == filter) null else filter
+    }
+
+    fun applySceneTriageFilter(filter: SceneTriageFilter) {
+        searchQuery.value = ""
+        openNowOnly.value = false
+        selectedServiceType.value = null
+        selectedSceneFilter.value = filter
     }
 
     fun resetAllDirectoryFilters() {

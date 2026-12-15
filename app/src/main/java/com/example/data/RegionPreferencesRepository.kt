@@ -28,6 +28,30 @@ enum class PatrolThemeMode(val code: String, val label: String) {
     }
 }
 
+enum class ThermalQrMode(val code: String, val label: String, val hint: String) {
+    NATIVE_QR(
+        code = "NATIVE_QR",
+        label = "Native QR",
+        hint = "Built-in printer QR (GS ( k) — fastest & sharpest for most 58mm/80mm printers"
+    ),
+    PACED_RASTER(
+        code = "PACED_RASTER",
+        label = "Paced Raster",
+        hint = "Strip bitmap (GS v 0) — for printers without built-in QR firmware"
+    ),
+    LINE_IMAGE(
+        code = "LINE_IMAGE",
+        label = "Line Image",
+        hint = "24-dot stripe mode (ESC *) — fallback for older clone thermal printers"
+    );
+
+    companion object {
+        fun fromCode(code: String?): ThermalQrMode {
+            return entries.firstOrNull { it.code == code } ?: NATIVE_QR
+        }
+    }
+}
+
 class RegionPreferencesRepository(private val context: Context) {
     private val activeRegionKey = stringPreferencesKey("active_region_code")
     private val activeCountyKey = stringPreferencesKey("active_county_code")
@@ -37,6 +61,7 @@ class RegionPreferencesRepository(private val context: Context) {
     private val lastUpdateCheckMsKey = longPreferencesKey("last_update_check_ms")
     private val dismissedReleaseTagKey = stringPreferencesKey("dismissed_release_tag")
     private val patrolThemeModeKey = stringPreferencesKey("patrol_theme_mode")
+    private val thermalQrModeKey = stringPreferencesKey("thermal_qr_mode")
 
     val activeRegionCode: Flow<String> = context.beaconDataStore.data.map { prefs ->
         val raw = prefs[activeRegionKey]
@@ -71,6 +96,10 @@ class RegionPreferencesRepository(private val context: Context) {
 
     val patrolThemeMode: Flow<PatrolThemeMode> = context.beaconDataStore.data.map { prefs ->
         PatrolThemeMode.fromCode(prefs[patrolThemeModeKey])
+    }
+
+    val thermalQrMode: Flow<ThermalQrMode> = context.beaconDataStore.data.map { prefs ->
+        ThermalQrMode.fromCode(prefs[thermalQrModeKey])
     }
 
     suspend fun setActiveRegion(regionCode: String) {
@@ -155,6 +184,12 @@ class RegionPreferencesRepository(private val context: Context) {
     suspend fun setPatrolThemeMode(mode: PatrolThemeMode) {
         context.beaconDataStore.edit { prefs ->
             prefs[patrolThemeModeKey] = mode.code
+        }
+    }
+
+    suspend fun setThermalQrMode(mode: ThermalQrMode) {
+        context.beaconDataStore.edit { prefs ->
+            prefs[thermalQrModeKey] = mode.code
         }
     }
 }

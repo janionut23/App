@@ -26,6 +26,7 @@ import com.example.data.SafeguardingChecklistCatalog
 import com.example.data.SafeguardingScenarioType
 import com.example.data.SceneTriageFilter
 import com.example.data.ServiceType
+import com.example.data.ThermalQrMode
 import com.example.data.UkCounty
 import com.example.ui.components.ApkInstallUiState
 import java.io.File
@@ -90,6 +91,7 @@ data class BeaconUiState(
     val selectedReleaseForDialog: AppReleaseInfo? = null,
     val showUpdateRepoDialog: Boolean = false,
     val patrolThemeMode: PatrolThemeMode = PatrolThemeMode.SYSTEM,
+    val thermalQrMode: ThermalQrMode = ThermalQrMode.NATIVE_QR,
     val showSafeguardingSheet: Boolean = false,
     val checkedChecklistIds: Set<String> = emptySet(),
     val apkInstallState: ApkInstallUiState = ApkInstallUiState.Idle
@@ -162,6 +164,7 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
     private val showUpdateRepoDialog = MutableStateFlow(false)
     private data class PatrolToolsSnapshot(
         val themeMode: PatrolThemeMode,
+        val thermalQrMode: ThermalQrMode,
         val showSafeguarding: Boolean,
         val checkedIds: Set<String>,
         val apkInstallState: ApkInstallUiState
@@ -335,12 +338,14 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
 
     private val patrolToolsFlow = combine(
         prefs.patrolThemeMode,
+        prefs.thermalQrMode,
         showSafeguardingSheet,
         checkedChecklistIds,
         apkInstallState
-    ) { themeMode, showChecklists, checkedIds, installState ->
+    ) { themeMode, qrMode, showChecklists, checkedIds, installState ->
         PatrolToolsSnapshot(
             themeMode = themeMode,
+            thermalQrMode = qrMode,
             showSafeguarding = showChecklists,
             checkedIds = checkedIds,
             apkInstallState = installState
@@ -494,6 +499,7 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
             selectedReleaseForDialog = updateInfo.selectedRelease,
             showUpdateRepoDialog = updateInfo.showRepoDialog,
             patrolThemeMode = patrolTools.themeMode,
+            thermalQrMode = patrolTools.thermalQrMode,
             showSafeguardingSheet = patrolTools.showSafeguarding,
             checkedChecklistIds = patrolTools.checkedIds,
             apkInstallState = patrolTools.apkInstallState
@@ -919,6 +925,12 @@ class BeaconViewModel(application: Application) : AndroidViewModel(application) 
     fun setPatrolThemeMode(mode: PatrolThemeMode) {
         viewModelScope.launch {
             prefs.setPatrolThemeMode(mode)
+        }
+    }
+
+    fun setThermalQrMode(mode: ThermalQrMode) {
+        viewModelScope.launch {
+            prefs.setThermalQrMode(mode)
         }
     }
 

@@ -665,7 +665,9 @@ fun BeaconLineApp(
             },
             openStatus = state.openStatuses[detail.id],
             isInPack = detail.id in state.handoffPackIds,
-            onTogglePack = { handleToggleHandoffPack(detail) }
+            onTogglePack = { handleToggleHandoffPack(detail) },
+            thermalQrMode = state.thermalQrMode,
+            onSelectThermalQrMode = { mode -> viewModel.setThermalQrMode(mode) }
         )
     }
 

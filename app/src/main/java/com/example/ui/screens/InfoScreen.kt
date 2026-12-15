@@ -2,13 +2,20 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,15 +33,14 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocalPolice
-import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.OfflineBolt
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,7 +48,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -51,15 +56,29 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,6 +93,8 @@ import com.example.ui.theme.NumberFontFamily
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun InfoScreen(
@@ -620,50 +641,161 @@ private fun AppUpdatesCard(
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Button(
-                    onClick = onCheckForUpdates,
-                    enabled = !isChecking,
-                    modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                        .testTag("info_check_updates_button")
-                ) {
-                    if (isChecking) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Checking…", maxLines = 1)
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.action_check_updates), maxLines = 1)
+            HoldableCheckUpdatesButton(
+                isChecking = isChecking,
+                onCheckForUpdates = onCheckForUpdates,
+                onOpenUpdateRepoConfig = onOpenUpdateRepoConfig
+            )
+        }
+    }
+}
+
+@Composable
+private fun HoldableCheckUpdatesButton(
+    isChecking: Boolean,
+    onCheckForUpdates: () -> Unit,
+    onOpenUpdateRepoConfig: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val currentIsChecking by rememberUpdatedState(isChecking)
+    val currentOnCheckForUpdates by rememberUpdatedState(onCheckForUpdates)
+    val currentOnOpenUpdateRepoConfig by rememberUpdatedState(onOpenUpdateRepoConfig)
+
+    var holdElapsedMs by remember { mutableLongStateOf(0L) }
+    var isHolding by remember { mutableStateOf(false) }
+
+    val showHoldRing = isHolding && holdElapsedMs >= 350L
+    val holdProgress = ((holdElapsedMs - 350L).coerceAtLeast(0L) / 4650f).coerceIn(0f, 1f)
+
+    val containerColor = if (!isChecking || showHoldRing) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    }
+    val contentColor = if (!isChecking || showHoldRing) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
+
+    Surface(
+        shape = ButtonDefaults.shape,
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 40.dp)
+            .minimumInteractiveComponentSize()
+            .clip(ButtonDefaults.shape)
+            .indication(interactionSource, LocalIndication.current)
+            .semantics { role = Role.Button }
+            .testTag("info_check_updates_button")
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val press = PressInteraction.Press(down.position)
+                    interactionSource.tryEmit(press)
+                    isHolding = true
+                    holdElapsedMs = 0L
+                    var unlockedSource = false
+                    val startMs = System.currentTimeMillis()
+                    val holdJob = scope.launch {
+                        while (true) {
+                            delay(50L)
+                            val elapsed = System.currentTimeMillis() - startMs
+                            holdElapsedMs = elapsed
+                            if (elapsed >= 5000L) {
+                                unlockedSource = true
+                                isHolding = false
+                                holdElapsedMs = 0L
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                interactionSource.tryEmit(PressInteraction.Release(press))
+                                currentOnOpenUpdateRepoConfig()
+                                break
+                            }
+                        }
+                    }
+
+                    var cancelled = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                        if (change == null || !change.pressed) {
+                            break
+                        }
+                        val pos = change.position
+                        if (change.isConsumed ||
+                            pos.x < 0f || pos.y < 0f ||
+                            pos.x > size.width || pos.y > size.height ||
+                            (pos - down.position).getDistance() > viewConfiguration.touchSlop * 2f
+                        ) {
+                            cancelled = true
+                            break
+                        }
+                    }
+                    holdJob.cancel()
+                    val elapsedAtRelease = System.currentTimeMillis() - startMs
+                    isHolding = false
+                    holdElapsedMs = 0L
+                    interactionSource.tryEmit(
+                        if (cancelled) PressInteraction.Cancel(press) else PressInteraction.Release(press)
+                    )
+                    if (!cancelled && !unlockedSource && elapsedAtRelease < 450L && !currentIsChecking) {
+                        currentOnCheckForUpdates()
                     }
                 }
-
-                OutlinedButton(
-                    onClick = onOpenUpdateRepoConfig,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("info_configure_repo_button")
-                ) {
+            }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(ButtonDefaults.ContentPadding),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            when {
+                showHoldRing -> {
+                    CircularProgressIndicator(
+                        progress = { holdProgress },
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.2.dp,
+                        color = contentColor,
+                        trackColor = contentColor.copy(alpha = 0.25f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.action_check_updates),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1
+                    )
+                }
+                isChecking -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = contentColor
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Checking…",
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1
+                    )
+                }
+                else -> {
                     Icon(
-                        imageVector = Icons.Rounded.Tune,
+                        imageVector = Icons.Rounded.Refresh,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_configure_source), maxLines = 1)
+                    Text(
+                        text = stringResource(R.string.action_check_updates),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1
+                    )
                 }
             }
         }

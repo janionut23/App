@@ -96,6 +96,33 @@ class ExampleUnitTest {
                 receipt[idx + 2] == 0x30.toByte()
         }
         assertTrue("Expected GS v 0 raster command", hasGsV0)
+
+        val nativeQrReceipt = EscPosReceiptBuilder.buildReceiptBytes(
+            helpline = helpline,
+            qrMode = QrContentMode.WEBSITE,
+            thermalQrMode = com.example.data.ThermalQrMode.NATIVE_QR
+        )
+        val hasGsParenK = nativeQrReceipt.indices.any { idx ->
+            idx + 2 < nativeQrReceipt.size &&
+                nativeQrReceipt[idx] == 0x1D.toByte() &&
+                nativeQrReceipt[idx + 1] == 0x28.toByte() &&
+                nativeQrReceipt[idx + 2] == 0x6B.toByte()
+        }
+        assertTrue("Expected GS ( k native QR command", hasGsParenK)
+        assertTrue(nativeQrReceipt.toString(Charsets.US_ASCII).contains(helpline.websiteUrl!!))
+
+        val lineImageReceipt = EscPosReceiptBuilder.buildReceiptBytes(
+            helpline = helpline,
+            qrMode = QrContentMode.WEBSITE,
+            thermalQrMode = com.example.data.ThermalQrMode.LINE_IMAGE
+        )
+        val hasEscAsterisk = lineImageReceipt.indices.any { idx ->
+            idx + 2 < lineImageReceipt.size &&
+                lineImageReceipt[idx] == 0x1B.toByte() &&
+                lineImageReceipt[idx + 1] == 0x2A.toByte() &&
+                lineImageReceipt[idx + 2] == 33.toByte()
+        }
+        assertTrue("Expected ESC * 24-dot bit-image command", hasEscAsterisk)
     }
 
     @Test

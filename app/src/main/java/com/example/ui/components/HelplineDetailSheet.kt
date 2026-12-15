@@ -72,6 +72,7 @@ import com.example.data.ContactProcessStep
 import com.example.data.HelplineContactProcessCatalog
 import com.example.data.HelplineEntity
 import com.example.data.OpenStatusState
+import com.example.data.ThermalQrMode
 import com.example.ui.theme.NumberFontFamily
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,7 +89,9 @@ fun HelplineDetailSheet(
     onDeletePersonal: (() -> Unit)?,
     openStatus: OpenStatusState? = null,
     isInPack: Boolean = false,
-    onTogglePack: (() -> Unit)? = null
+    onTogglePack: (() -> Unit)? = null,
+    thermalQrMode: ThermalQrMode = ThermalQrMode.NATIVE_QR,
+    onSelectThermalQrMode: (ThermalQrMode) -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val style = serviceVisualStyle(helpline.type)
@@ -560,6 +563,8 @@ fun HelplineDetailSheet(
     if (showPrintDialog) {
         PrintSlipDialog(
             helpline = helpline,
+            thermalQrMode = thermalQrMode,
+            onSelectThermalQrMode = onSelectThermalQrMode,
             onDismiss = { showPrintDialog = false }
         )
     }

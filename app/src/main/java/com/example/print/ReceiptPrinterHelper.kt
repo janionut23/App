@@ -24,6 +24,7 @@ import android.print.pdf.PrintedPdfDocument
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.example.data.HelplineEntity
+import com.example.data.ThermalQrMode
 import com.example.ui.components.QrContentMode
 import com.example.ui.components.buildVCardPayload
 import com.example.ui.components.encodeQrBitMatrix
@@ -54,12 +55,14 @@ object EscPosReceiptBuilder {
     private val PARTIAL_CUT = byteArrayOf(0x1D, 0x56, 0x42, 0x00)
 
     private const val LINE_WIDTH = 32
-    private const val TARGET_QR_DOTS = 240
+    private const val TARGET_QR_DOTS = 192
+    private const val RASTER_STRIP_HEIGHT = 24
 
     fun buildReceiptBytes(
         helpline: HelplineEntity,
         qrMode: QrContentMode,
-        qrMatrix: BitMatrix? = null
+        qrMatrix: BitMatrix? = null,
+        thermalQrMode: ThermalQrMode = ThermalQrMode.PACED_RASTER
     ): ByteArray {
         val websiteUrl = helpline.websiteUrl?.trim()?.takeIf { it.isNotBlank() }
         val effectiveMode = if (qrMode == QrContentMode.WEBSITE && websiteUrl != null) {
@@ -119,7 +122,12 @@ object EscPosReceiptBuilder {
         writeLine("AREA: $areaLabel")
         writeLine("-".repeat(LINE_WIDTH))
 
-        if (matrix != null) {
+        val hasQrContent = when (thermalQrMode) {
+            ThermalQrMode.NATIVE_QR -> qrPayload.isNotBlank()
+            ThermalQrMode.PACED_RASTER, ThermalQrMode.LINE_IMAGE -> matrix != null
+        }
+
+        if (hasQrContent) {
             writeBytes(ALIGN_CENTER)
             writeLine(
                 if (effectiveMode == QrContentMode.WEBSITE) {
@@ -129,7 +137,11 @@ object EscPosReceiptBuilder {
                 }
             )
             out.write('\n'.code)
-            writeBytes(encodeBitMatrixToEscPosRaster(matrix))
+            when (thermalQrMode) {
+                ThermalQrMode.NATIVE_QR -> writeBytes(encodePayloadToNativeEscPosQr(qrPayload))
+                ThermalQrMode.PACED_RASTER -> matrix?.let { writeBytes(encodeBitMatrixToEscPosRaster(it)) }
+                ThermalQrMode.LINE_IMAGE -> matrix?.let { writeBytes(encodeBitMatrixToEscPosBitImage(it)) }
+            }
             out.write('\n'.code)
         }
 
@@ -217,38 +229,121 @@ object EscPosReceiptBuilder {
         }
     }.trim()
 
+    fun encodePayloadToNativeEscPosQr(payload: String): ByteArray {
+        val dataBytes = payload.trim().toByteArray(Charsets.UTF_8)
+        if (dataBytes.isEmpty()) return ByteArray(0)
+        val out = ByteArrayOutputStream(dataBytes.size + 40)
+
+        // Select QR model: Model 2 (1D 28 6B 04 00 31 41 32 00)
+        out.write(byteArrayOf(0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00))
+
+        // Set module size (4 or 5 dots so even dense vCards stay within 58mm 384-dot printheads)
+        val moduleSize = if (dataBytes.size > 140) 4 else 5
+        out.write(byteArrayOf(0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, moduleSize.toByte()))
+
+        // Set error correction level M (0x31)
+        out.write(byteArrayOf(0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x31))
+
+        // Store QR data in symbol storage (1D 28 6B pL pH 31 50 30 <data>)
+        val storeLen = dataBytes.size + 3
+        out.write(
+            byteArrayOf(
+                0x1D,
+                0x28,
+                0x6B,
+                (storeLen and 0xFF).toByte(),
+                ((storeLen shr 8) and 0xFF).toByte(),
+                0x31,
+                0x50,
+                0x30
+            )
+        )
+        out.write(dataBytes)
+
+        // Print stored QR symbol (1D 28 6B 03 00 31 51 30)
+        out.write(byteArrayOf(0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30))
+        return out.toByteArray()
+    }
+
     fun encodeBitMatrixToEscPosRaster(matrix: BitMatrix): ByteArray {
         val rawW = matrix.width
         val rawH = matrix.height
-        val scale = (TARGET_QR_DOTS / rawW.coerceAtLeast(1)).coerceIn(3, 8)
+        val scale = (TARGET_QR_DOTS / rawW.coerceAtLeast(1)).coerceIn(3, 6)
         val scaledW = rawW * scale
         val scaledH = rawH * scale
         val bytesPerRow = (scaledW + 7) / 8
 
-        val out = ByteArrayOutputStream(8 + bytesPerRow * scaledH)
-        // GS v 0 m xL xH yL yH
-        out.write(0x1D)
-        out.write(0x76)
-        out.write(0x30)
-        out.write(0x00)
-        out.write(bytesPerRow and 0xFF)
-        out.write((bytesPerRow shr 8) and 0xFF)
-        out.write(scaledH and 0xFF)
-        out.write((scaledH shr 8) and 0xFF)
+        val out = ByteArrayOutputStream(64 + bytesPerRow * scaledH)
+        var stripStartY = 0
+        while (stripStartY < scaledH) {
+            val stripH = (scaledH - stripStartY).coerceAtMost(RASTER_STRIP_HEIGHT)
+            // GS v 0 m xL xH yL yH
+            out.write(0x1D)
+            out.write(0x76)
+            out.write(0x30)
+            out.write(0x00)
+            out.write(bytesPerRow and 0xFF)
+            out.write((bytesPerRow shr 8) and 0xFF)
+            out.write(stripH and 0xFF)
+            out.write((stripH shr 8) and 0xFF)
 
-        for (y in 0 until scaledH) {
-            val srcY = y / scale
-            for (byteCol in 0 until bytesPerRow) {
-                var byteVal = 0
-                for (bit in 0 until 8) {
-                    val x = byteCol * 8 + bit
-                    if (x < scaledW && matrix.get(x / scale, srcY)) {
-                        byteVal = byteVal or (1 shl (7 - bit))
+            for (localY in 0 until stripH) {
+                val srcY = (stripStartY + localY) / scale
+                for (byteCol in 0 until bytesPerRow) {
+                    var byteVal = 0
+                    for (bit in 0 until 8) {
+                        val x = byteCol * 8 + bit
+                        if (x < scaledW && matrix.get(x / scale, srcY)) {
+                            byteVal = byteVal or (1 shl (7 - bit))
+                        }
                     }
+                    out.write(byteVal)
                 }
-                out.write(byteVal)
             }
+            stripStartY += stripH
         }
+        return out.toByteArray()
+    }
+
+    fun encodeBitMatrixToEscPosBitImage(matrix: BitMatrix): ByteArray {
+        val rawW = matrix.width
+        val rawH = matrix.height
+        val scale = (TARGET_QR_DOTS / rawW.coerceAtLeast(1)).coerceIn(3, 6)
+        val scaledW = rawW * scale
+        val scaledH = rawH * scale
+
+        val out = ByteArrayOutputStream(64 + scaledW * ((scaledH + 7) / 8))
+        // Set line spacing to 24 dots (ESC 3 24)
+        out.write(byteArrayOf(0x1B, 0x33, 0x18))
+
+        var bandStartY = 0
+        while (bandStartY < scaledH) {
+            // ESC * 33 nL nH (24-dot double-density bit-image)
+            out.write(0x1B)
+            out.write(0x2A)
+            out.write(33)
+            out.write(scaledW and 0xFF)
+            out.write((scaledW shr 8) and 0xFF)
+
+            for (x in 0 until scaledW) {
+                val srcX = x / scale
+                for (byteRow in 0 until 3) {
+                    var colByte = 0
+                    for (bit in 0 until 8) {
+                        val y = bandStartY + byteRow * 8 + bit
+                        if (y < scaledH && matrix.get(srcX, y / scale)) {
+                            colByte = colByte or (1 shl (7 - bit))
+                        }
+                    }
+                    out.write(colByte)
+                }
+            }
+            out.write('\n'.code)
+            bandStartY += 24
+        }
+
+        // Restore default line spacing (ESC 2)
+        out.write(byteArrayOf(0x1B, 0x32))
         return out.toByteArray()
     }
 
@@ -396,15 +491,18 @@ object ReceiptPrinterHelper {
             socket = device.createRfcommSocketToServiceRecord(SPP_UUID)
             socket.connect()
             val stream = socket.outputStream
-            val chunkSize = 1024
+            val chunkSize = 192
             var offset = 0
             while (offset < payload.size) {
                 val len = (payload.size - offset).coerceAtMost(chunkSize)
                 stream.write(payload, offset, len)
+                stream.flush()
                 offset += len
+                if (offset < payload.size) {
+                    delay(20)
+                }
             }
-            stream.flush()
-            delay(350)
+            delay(400)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(

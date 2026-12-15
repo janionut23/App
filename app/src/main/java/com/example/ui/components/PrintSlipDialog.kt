@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -73,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.HelplineEntity
+import com.example.data.ThermalQrMode
 import com.example.print.EscPosReceiptBuilder
 import com.example.print.PairedPrinterDevice
 import com.example.print.ReceiptPrinterHelper
@@ -82,8 +85,11 @@ import kotlinx.coroutines.launch
 @Composable
 fun PrintSlipDialog(
     helpline: HelplineEntity,
+    thermalQrMode: ThermalQrMode = ThermalQrMode.NATIVE_QR,
+    onSelectThermalQrMode: (ThermalQrMode) -> Unit = {},
     onDismiss: () -> Unit
 ) {
+    var localThermalQrMode by remember(thermalQrMode) { mutableStateOf(thermalQrMode) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val websiteUrl = helpline.websiteUrl?.trim()?.takeIf { it.isNotBlank() }
@@ -522,6 +528,37 @@ fun PrintSlipDialog(
                                     }
                                 }
 
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "Printer QR Mode",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        items(ThermalQrMode.entries, key = { it.code }) { mode ->
+                                            FilterChip(
+                                                selected = localThermalQrMode == mode,
+                                                onClick = {
+                                                    localThermalQrMode = mode
+                                                    onSelectThermalQrMode(mode)
+                                                },
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .testTag("print_thermal_qr_mode_${mode.code}"),
+                                                label = { Text(mode.label, maxLines = 1) }
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = localThermalQrMode.hint,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
                                 Button(
                                     onClick = {
                                         val targetAddr = selectedDeviceAddress ?: return@Button
@@ -534,7 +571,8 @@ fun PrintSlipDialog(
                                             val bytes = EscPosReceiptBuilder.buildReceiptBytes(
                                                 helpline = helpline,
                                                 qrMode = selectedQrMode,
-                                                qrMatrix = qrMatrix
+                                                qrMatrix = qrMatrix,
+                                                thermalQrMode = localThermalQrMode
                                             )
                                             val result = ReceiptPrinterHelper.printEscPosOverBluetooth(
                                                 context = context,
